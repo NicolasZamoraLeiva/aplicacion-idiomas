@@ -75,7 +75,7 @@ func (a *App) handleHome(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleSettingsGET(w http.ResponseWriter, r *http.Request) {
-	values, err := a.translateSettings(r.Context())
+	values, err := a.loadSettings(r.Context())
 	if err != nil {
 		a.fail(w, err)
 		return
@@ -90,24 +90,28 @@ func (a *App) handleSettingsPOST(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
-	submitted := map[string]string{}
-	for _, def := range a.player.Settings() {
-		submitted[def.Key] = r.FormValue(def.Key)
-	}
-	clean, err := a.player.Validate(submitted)
-	if err != nil {
-		msg := ui.T("error.invalid")
-		if translate.IsSameLanguage(err) {
-			msg = ui.T("error.same_language")
-		}
-		w.WriteHeader(http.StatusUnprocessableEntity)
-		a.render(w, a.settingsView(submitted, msg), false)
-		return
-	}
+	submitted := map[string]map[string]string{}
 	stored := map[string]string{}
-	prefix := a.player.Info().ID + "."
-	for k, v := range clean {
-		stored[prefix+k] = v
+	for _, act := range a.activities {
+		id := act.Info().ID
+		fields := map[string]string{}
+		for _, def := range act.Settings() {
+			fields[def.Key] = r.FormValue(id + "." + def.Key)
+		}
+		submitted[id] = fields
+		clean, err := act.Validate(fields)
+		if err != nil {
+			msg := ui.T("error.invalid")
+			if translate.IsSameLanguage(err) {
+				msg = ui.T("error.same_language")
+			}
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			a.render(w, a.settingsView(submitted, msg), false)
+			return
+		}
+		for k, v := range clean {
+			stored[id+"."+k] = v
+		}
 	}
 	if err := profile.SaveSettings(r.Context(), a.profile, stored); err != nil {
 		a.fail(w, err)
@@ -159,24 +163,51 @@ func (a *App) handleSummary(w http.ResponseWriter, r *http.Request) {
 	a.render(w, view, false)
 }
 
-func (a *App) settingsView(values map[string]string, message string) View {
+func (a *App) settingsView(values map[string]map[string]string, message string) View {
 	view := a.base()
 	view.Kind = "settings"
 	view.Title = ui.T("settings.title")
 	view.SettingsActive = true
 	view.Error = message
-	if values == nil {
-		values = activity.Coerce(a.player.Settings(), nil)
+	view.ShowActivityTitles = len(a.activities) > 1
+	for _, act := range a.activities {
+		id := act.Info().ID
+		fields := map[string]string{}
+		if values != nil {
+			fields = values[id]
+		}
+		view.Groups = append(view.Groups, settingsGroup(act, fields))
 	}
-	for _, def := range a.player.Settings() {
+	return view
+}
+
+func settingsGroup(act activity.Activity, values map[string]string) groupView {
+	group := groupView{Name: act.Info().Name}
+	index := map[string]int{}
+	for _, def := range act.Settings() {
+		category := def.Category
+		if category == "" {
+			category = "general"
+		}
+		at, ok := index[category]
+		if !ok {
+			help, _ := ui.Lookup("setting.category." + category + ".help")
+			group.Categories = append(group.Categories, categoryView{
+				Label: ui.T("setting.category." + category),
+				Help:  help,
+			})
+			at = len(group.Categories) - 1
+			index[category] = at
+		}
 		field := fieldView{
-			Key:   def.Key,
-			Label: def.Label,
-			Help:  def.Help,
-			Kind:  def.Kind,
-			Value: values[def.Key],
-			Min:   def.Min,
-			Max:   def.Max,
+			Activity: act.Info().ID,
+			Key:      def.Key,
+			Label:    def.Label,
+			Help:     def.Help,
+			Kind:     def.Kind,
+			Value:    values[def.Key],
+			Min:      def.Min,
+			Max:      def.Max,
 		}
 		if field.Value == "" {
 			field.Value = def.Default
@@ -188,25 +219,55 @@ func (a *App) settingsView(values map[string]string, message string) View {
 				Selected: opt.Value == field.Value,
 			})
 		}
-		view.Fields = append(view.Fields, field)
+		group.Categories[at].Fields = append(group.Categories[at].Fields, field)
 	}
-	return view
+	return group
 }
 
-func (a *App) translateSettings(ctx context.Context) (map[string]string, error) {
+func (a *App) loadSettings(ctx context.Context) (map[string]map[string]string, error) {
 	raw, err := profile.LoadSettings(ctx, a.profile)
 	if err != nil {
 		return nil, err
 	}
-	prefix := a.player.Info().ID + "."
-	stored := map[string]string{}
-	for k, v := range raw {
-		rest, ok := strings.CutPrefix(k, prefix)
-		if ok {
-			stored[rest] = v
+	out := map[string]map[string]string{}
+	for _, act := range a.activities {
+		id := act.Info().ID
+		prefix := id + "."
+		stored := map[string]string{}
+		for k, v := range raw {
+			rest, ok := strings.CutPrefix(k, prefix)
+			if ok {
+				stored[rest] = v
+			}
+		}
+		if id == a.player.Info().ID {
+			inheritTolerance(stored)
+		}
+		out[id] = activity.Coerce(act.Settings(), stored)
+	}
+	return out, nil
+}
+
+// inheritTolerance copies the old single tolerance onto each error budget
+// when a profile was saved before the budgets were split.
+func inheritTolerance(stored map[string]string) {
+	old, ok := stored["tolerance"]
+	if !ok {
+		return
+	}
+	for _, key := range []string{"tolerance_neighbor", "tolerance_missing", "tolerance_extra", "tolerance_swap"} {
+		if _, exists := stored[key]; !exists {
+			stored[key] = old
 		}
 	}
-	return activity.Coerce(a.player.Settings(), stored), nil
+}
+
+func (a *App) translateSettings(ctx context.Context) (map[string]string, error) {
+	all, err := a.loadSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return all[a.player.Info().ID], nil
 }
 
 func (a *App) base() View {
@@ -272,54 +333,67 @@ func (a *App) countItems(r *http.Request) (int, error) {
 }
 
 type View struct {
-	Kind             string
-	Title            string
-	CurrentActivity  string
-	SettingsActive   bool
-	Activities       []activity.Info
-	HasResult        bool
-	Outcome          string
-	OutcomeLabel     string
-	Given            string
-	Accepted         []string
-	ResultBCP47      string
-	Points           string
-	ShowScore        bool
-	Progress         string
-	Finished         bool
-	HasPrompt        bool
-	Word             string
-	Instruction      string
-	PromptProgress   string
-	Input            string
-	Choices          []translate.Choice
-	SessionID        int64
-	ItemID           int64
-	PromptBCP47      string
-	AnswerBCP47      string
-	Total            string
-	Max              string
-	Percent          string
-	Fields           []fieldView
-	Error            string
-	Saved            bool
-	Rows             []rowView
-	ImportCommand    string
-	MessageTitle     string
-	Message          string
-	MessageLink      string
-	MessageLinkLabel string
+	Kind               string
+	Title              string
+	CurrentActivity    string
+	SettingsActive     bool
+	Activities         []activity.Info
+	HasResult          bool
+	Outcome            string
+	OutcomeLabel       string
+	Given              string
+	Accepted           []string
+	ResultBCP47        string
+	Points             string
+	ShowScore          bool
+	Progress           string
+	Finished           bool
+	HasPrompt          bool
+	Word               string
+	Instruction        string
+	PromptProgress     string
+	Input              string
+	Choices            []translate.Choice
+	SessionID          int64
+	ItemID             int64
+	PromptBCP47        string
+	AnswerBCP47        string
+	Total              string
+	Max                string
+	Percent            string
+	Groups             []groupView
+	ShowActivityTitles bool
+	Error              string
+	Saved              bool
+	Rows               []rowView
+	ImportCommand      string
+	MessageTitle       string
+	Message            string
+	MessageLink        string
+	MessageLinkLabel   string
+}
+
+type groupView struct {
+	Name       string
+	Categories []categoryView
+}
+
+type categoryView struct {
+	Label  string
+	Help   string
+	Fields []fieldView
 }
 
 type fieldView struct {
-	Key     string
-	Label   string
-	Help    string
-	Kind    string
-	Value   string
-	Min     int
-	Max     int
-	Options []optionView
+	Activity string
+	Key      string
+	Label    string
+	Help     string
+	Kind     string
+	Value    string
+	Min      int
+	Max      int
+	Options  []optionView
 }
 
 type optionView struct {
@@ -393,6 +467,10 @@ func outcomeLabel(outcome string) string {
 	switch outcome {
 	case grade.Exact:
 		return ui.T("result.exact")
+	case grade.Typo:
+		return ui.T("result.typo")
+	case grade.Slip:
+		return ui.T("result.slip")
 	case grade.Partial:
 		return ui.T("result.partial")
 	default:

@@ -13,14 +13,15 @@ type Option struct {
 }
 
 type Setting struct {
-	Key     string
-	Label   string
-	Help    string
-	Kind    string
-	Options []Option
-	Min     int
-	Max     int
-	Default string
+	Key      string
+	Label    string
+	Help     string
+	Category string
+	Kind     string
+	Options  []Option
+	Min      int
+	Max      int
+	Default  string
 }
 
 type Info struct {

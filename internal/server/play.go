@@ -9,6 +9,7 @@ import (
 
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/activity/translate"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/content"
+	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/grade"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/profile"
 )
 
@@ -76,7 +77,7 @@ func (a *App) handleTranslatePOST(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	raw := r.FormValue("answer")
-	result := a.player.Grade(prompt, raw, atoi(settings["tolerance"], 1))
+	result := a.player.Grade(prompt, raw, gradeLimits(settings))
 	given := displayGiven(prompt, raw)
 	updated, recorded, err := profile.RecordAnswer(r.Context(), a.profile, sess, prompt.ItemID, profile.Attempt{
 		PromptText: prompt.Text,
@@ -296,6 +297,15 @@ func decodePrompt(row profile.Prompt) (translate.Prompt, error) {
 		p.AcceptedNorm = append(p.AcceptedNorm, ans.Normalized)
 	}
 	return p, nil
+}
+
+func gradeLimits(settings map[string]string) grade.Limits {
+	return grade.Limits{
+		Neighbor: atoi(settings["tolerance_neighbor"], 1),
+		Missing:  atoi(settings["tolerance_missing"], 1),
+		Extra:    atoi(settings["tolerance_extra"], 1),
+		Swap:     atoi(settings["tolerance_swap"], 1),
+	}
 }
 
 func displayGiven(p translate.Prompt, raw string) string {

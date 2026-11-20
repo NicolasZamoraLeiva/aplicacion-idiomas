@@ -46,11 +46,11 @@ func TestTranslateFlow(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	settings := get(t, srv.URL+"/settings")
-	if !strings.Contains(settings, "Idioma del usuario") || !strings.Contains(settings, "Tolerancia al escribir") {
-		t.Fatal("settings page is missing generated fields")
+	if !strings.Contains(settings, "<legend>Idiomas</legend>") || !strings.Contains(settings, "<legend>Tolerancia</legend>") || !strings.Contains(settings, "Tecla vecina") || !strings.Contains(settings, "Letra faltante") {
+		t.Fatal("settings page is missing grouped fields")
 	}
 	bad := defaultSettings()
-	bad.Set("target_lang", "eng")
+	bad.Set("translate.target_lang", "eng")
 	res, body := post(t, srv.URL+"/settings", bad)
 	if res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(body, "tienen que ser distintos") {
 		t.Fatalf("same language: %d %s", res.StatusCode, body)
@@ -90,10 +90,10 @@ func TestTranslateFlow(t *testing.T) {
 	}
 
 	typed := defaultSettings()
-	typed.Set("input", "type")
-	typed.Set("tolerance", "1")
-	typed.Set("mode", "quiz")
-	typed.Set("quiz_size", "1")
+	typed.Set("translate.input", "type")
+	typed.Set("translate.tolerance_missing", "1")
+	typed.Set("translate.mode", "quiz")
+	typed.Set("translate.quiz_size", "1")
 	res, _ = post(t, srv.URL+"/settings", typed)
 	if res.StatusCode != http.StatusSeeOther {
 		t.Fatalf("save settings: %d", res.StatusCode)
@@ -111,7 +111,7 @@ func TestTranslateFlow(t *testing.T) {
 	answer.Set("item_id", itemID)
 	answer.Set("answer", almost)
 	_, body = post(t, srv.URL+"/activities/translate/answer", answer)
-	if !strings.Contains(body, "Casi") || !strings.Contains(body, "Resultado") {
+	if !strings.Contains(body, "Error de tecleo") || !strings.Contains(body, "Resultado") {
 		t.Fatalf("quiz result:\n%s", body)
 	}
 }
@@ -148,17 +148,21 @@ func TestEmptyLibrary(t *testing.T) {
 
 func defaultSettings() url.Values {
 	values := url.Values{}
-	values.Set("user_lang", "eng")
-	values.Set("target_lang", "rus")
-	values.Set("direction", "to_target")
-	values.Set("mode", "instant")
-	values.Set("quiz_size", "10")
-	values.Set("input", "choice")
-	values.Set("option_count", "4")
-	values.Set("tolerance", "1")
-	values.Set("difficulty", "0")
-	values.Set("distractors", "random")
-	values.Set("max_tokens", "1")
+	set := func(key, value string) { values.Set("translate."+key, value) }
+	set("user_lang", "eng")
+	set("target_lang", "rus")
+	set("direction", "to_target")
+	set("mode", "instant")
+	set("quiz_size", "10")
+	set("input", "choice")
+	set("option_count", "4")
+	set("tolerance_neighbor", "1")
+	set("tolerance_missing", "1")
+	set("tolerance_extra", "1")
+	set("tolerance_swap", "1")
+	set("difficulty", "0")
+	set("distractors", "random")
+	set("max_tokens", "1")
 	return values
 }
 

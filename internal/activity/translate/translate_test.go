@@ -61,15 +61,15 @@ func TestDirectionAndGrading(t *testing.T) {
 
 	typed := toTarget
 	typed.Input = "type"
-	if got := svc.Grade(typed, "привт", 1); got.Outcome != grade.Partial {
+	if got := svc.Grade(typed, "привт", grade.Limits{Missing: 1}); got.Outcome != grade.Slip {
 		t.Fatalf("typed partial: %+v", got)
 	}
-	if got := svc.Grade(typed, "здравствуй", 0); got.Outcome != grade.Exact {
+	if got := svc.Grade(typed, "здравствуй", grade.Limits{}); got.Outcome != grade.Exact {
 		t.Fatalf("second accepted answer: %+v", got)
 	}
 	choice := toTarget
 	choice.Input = "choice"
-	if got := svc.Grade(choice, "привт", 5); got.Outcome != grade.Wrong {
+	if got := svc.Grade(choice, "привт", grade.Limits{Missing: 5}); got.Outcome != grade.Wrong {
 		t.Fatalf("choice should ignore tolerance: %+v", got)
 	}
 
@@ -88,6 +88,25 @@ func TestDirectionAndGrading(t *testing.T) {
 	}
 	if !seenUser || !seenTarget {
 		t.Fatal("mixed direction did not use both languages")
+	}
+}
+
+func TestMixedDirectionIsRandom(t *testing.T) {
+	svc := &Service{}
+	seq := make([]string, 64)
+	flips := 0
+	for i := range seq {
+		prompt, answer := svc.direction("eng", "rus", "mixed")
+		if (prompt == "eng" && answer != "rus") || (prompt == "rus" && answer != "eng") {
+			t.Fatalf("direction = %s -> %s", prompt, answer)
+		}
+		seq[i] = prompt
+		if i > 0 && seq[i] != seq[i-1] {
+			flips++
+		}
+	}
+	if flips == 0 || flips == len(seq)-1 {
+		t.Fatalf("mixed direction has a fixed order: %v", seq)
 	}
 }
 

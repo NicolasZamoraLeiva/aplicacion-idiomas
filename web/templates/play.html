@@ -51,7 +51,7 @@
     </fieldset>
     {{else}}
     <label class="type-label" for="answer">{{t "prompt.type"}}</label>
-    <input id="answer" name="answer" type="text" lang="{{.AnswerBCP47}}" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <input id="answer" name="answer" type="text" lang="{{.AnswerBCP47}}" autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus _="init call me.focus()">
     {{end}}
     <button type="submit">{{t "prompt.submit"}}</button>
   </form>

@@ -4,20 +4,29 @@
   {{if .Saved}}<p class="notice" role="status">{{t "settings.saved"}}</p>{{end}}
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
   <form method="post" action="/settings" class="settings">
-    {{range .Fields}}
-    <label class="field">
-      <span>{{.Label}}</span>
-      {{if eq .Kind "select"}}
-      <select name="{{.Key}}">
-        {{range .Options}}
-        <option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>
+    {{range .Groups}}
+    {{if $.ShowActivityTitles}}<h2>{{.Name}}</h2>{{end}}
+    {{range .Categories}}
+    <fieldset class="settings-category">
+      <legend>{{.Label}}</legend>
+      {{if .Help}}<p class="category-help">{{.Help}}</p>{{end}}
+      {{range .Fields}}
+      <label class="field">
+        <span>{{.Label}}</span>
+        {{if eq .Kind "select"}}
+        <select name="{{.Activity}}.{{.Key}}">
+          {{range .Options}}
+          <option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>
+          {{end}}
+        </select>
+        {{else}}
+        <input type="number" name="{{.Activity}}.{{.Key}}" value="{{.Value}}" min="{{.Min}}" max="{{.Max}}" step="1" required>
         {{end}}
-      </select>
-      {{else}}
-      <input type="number" name="{{.Key}}" value="{{.Value}}" min="{{.Min}}" max="{{.Max}}" step="1" required>
+        {{if .Help}}<small>{{.Help}}</small>{{end}}
+      </label>
       {{end}}
-      {{if .Help}}<small>{{.Help}}</small>{{end}}
-    </label>
+    </fieldset>
+    {{end}}
     {{end}}
     <button type="submit">{{t "settings.save"}}</button>
   </form>

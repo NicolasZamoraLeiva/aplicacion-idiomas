@@ -122,12 +122,16 @@ footer {
 
 .result { margin-bottom: 1rem; }
 .result-exact { background: var(--correct-bg); border-color: transparent; }
-.result-partial { background: var(--partial-bg); border-color: transparent; }
+.result-partial,
+.result-typo,
+.result-slip { background: var(--partial-bg); border-color: transparent; }
 .result-wrong { background: var(--wrong-bg); border-color: transparent; }
 
 .outcome { margin: 0 0 0.4rem; font-weight: 700; }
 .result-exact .outcome { color: var(--correct); }
-.result-partial .outcome { color: var(--partial); }
+.result-partial .outcome,
+.result-typo .outcome,
+.result-slip .outcome { color: var(--partial); }
 .result-wrong .outcome { color: var(--wrong); }
 
 .accepted { margin: 0.3rem 0 0; padding-left: 1.2rem; }
@@ -195,6 +199,15 @@ button, .button {
 .percent { margin-top: 0; color: var(--muted); }
 
 .settings { display: grid; gap: 0.95rem; margin-top: 1rem; }
+.settings-category {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.85rem 0.95rem 1rem;
+  display: grid;
+  gap: 0.8rem;
+}
+.settings-category legend { padding: 0 0.3rem; font-weight: 700; }
+.category-help { margin: 0; color: var(--muted); }
 .field { display: grid; gap: 0.25rem; }
 .field small, .notice, .error { color: var(--muted); }
 .error { color: var(--wrong); }
