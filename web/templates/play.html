@@ -1,5 +1,5 @@
 {{define "play"}}
-{{if .HasResult}}
+{{if and .HasResult (not .Review)}}
 <section class="result result-{{.Outcome}}" role="status">
   <p class="outcome">{{.OutcomeLabel}}</p>
   <p>{{t "result.given"}} <strong>{{.Given}}</strong></p>
@@ -13,20 +13,68 @@
   {{end}}
 </section>
 {{end}}
-{{if .Finished}}
+{{if .Review}}
+<section class="result result-{{.Outcome}}" role="status">
+  <p class="outcome">{{.OutcomeLabel}}</p>
+  {{if .ShowScore}}
+  <p>{{t "result.points"}} <strong>{{.Points}}</strong></p>
+  <p>{{.Progress}}</p>
+  {{end}}
+</section>
+<section class="prompt">
+  <p class="instruction">{{.Instruction}}</p>
+  {{if .PromptProgress}}<p class="progress">{{.PromptProgress}}</p>{{end}}
+  <table class="paradigm review">
+    <thead>
+      <tr>
+        <th>{{t "prompt.table.case"}}</th>
+        <th>{{t "prompt.table.yours"}}</th>
+        <th lang="{{.AnswerBCP47}}">{{t "prompt.table.expected"}}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Table}}
+      <tr class="mark-{{.Outcome}}">
+        <th scope="row">{{.Label}}</th>
+        <td lang="{{$.AnswerBCP47}}">
+          {{if .Filled}}<span class="given-form">{{.Text}}</span>{{else}}{{.Given}}{{end}}
+          <span class="mark-note">{{.OutcomeLabel}}</span>
+        </td>
+        <td lang="{{$.AnswerBCP47}}">{{.Expected}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  <form method="post" action="{{.AnswerAction}}" _="on submit
+    halt the event
+    js(me)
+      return new URLSearchParams(new FormData(me)).toString()
+    end
+    set payload to it
+    fetch {{.AnswerAction}}?fragment=1 with method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:payload
+    set #stage.innerHTML to it
+    _hyperscript.processNode(#stage)">
+    <input type="hidden" name="session_id" value="{{.SessionID}}">
+    <input type="hidden" name="item_id" value="{{.ItemID}}">
+    <input type="hidden" name="continue" value="1">
+    <button type="submit">{{.ContinueLabel}}</button>
+  </form>
+</section>
+{{else if .Finished}}
 <section class="panel score-panel">
   <h2>{{t "summary.title"}}</h2>
   <p class="score">{{.Total}} / {{.Max}}</p>
   <p class="percent">{{.Percent}}%</p>
   <p class="actions">
     <a class="button" href="/sessions/{{.SessionID}}">{{t "summary.details"}}</a>
-    <a class="button button-secondary" href="/activities/translate">{{t "summary.again"}}</a>
+    <a class="button button-secondary" href="/activities/{{.CurrentActivity}}">{{t "summary.again"}}</a>
   </p>
 </section>
 {{else if .HasPrompt}}
 <section class="prompt">
   <p class="instruction">{{.Instruction}}</p>
   {{if .PromptProgress}}<p class="progress">{{.PromptProgress}}</p>{{end}}
+  {{if not .Table}}
   {{if .Hints}}
   <details class="hint word">
     <summary class="hint-word" lang="{{.PromptBCP47}}">{{.Word}}</summary>
@@ -35,30 +83,54 @@
   {{else}}
   <p class="word" lang="{{.PromptBCP47}}">{{.Word}}</p>
   {{end}}
-  <form method="post" action="/activities/translate/answer" _="on submit
+  {{end}}
+  <form method="post" action="{{.AnswerAction}}" _="on submit
     halt the event
     js(me)
       return new URLSearchParams(new FormData(me)).toString()
     end
     set payload to it
-    fetch /activities/translate/answer?fragment=1 with method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:payload
+    fetch {{.AnswerAction}}?fragment=1 with method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:payload
     set #stage.innerHTML to it
     _hyperscript.processNode(#stage)">
     <input type="hidden" name="session_id" value="{{.SessionID}}">
     <input type="hidden" name="item_id" value="{{.ItemID}}">
-    {{if eq .Input "choice"}}
+    {{if .Table}}
+    <table class="paradigm">
+      <thead>
+        <tr>
+          <th>{{t "prompt.table.case"}}</th>
+          <th lang="{{.AnswerBCP47}}">{{.AnswerLanguage}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Table}}
+        <tr>
+          <th scope="row">{{.Label}}</th>
+          <td>
+            {{if .Filled}}
+            <span class="given-form" lang="{{$.AnswerBCP47}}">{{.Text}}</span>
+            {{else}}
+            <input type="text" name="cell_{{.Slot}}" aria-label="{{.Label}}" lang="{{$.AnswerBCP47}}" autocomplete="off" autocapitalize="off" spellcheck="false"{{if .Focus}} autofocus _="init call me.focus()"{{end}}>
+            {{end}}
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{else if eq .Input "choice"}}
     <fieldset>
-      <legend class="visually-hidden">{{t "prompt.choose"}}</legend>
+      <legend class="visually-hidden">{{.ChoiceLegend}}</legend>
       {{range .Choices}}
       <label class="choice">
-        <input type="radio" name="answer" value="{{.Value}}" required>
+        <input type="radio" name="answer" value="{{.Value}}">
         <span lang="{{$.AnswerBCP47}}">{{.Label}}</span>
       </label>
       {{end}}
     </fieldset>
     {{else}}
-    <label class="type-label" for="answer">{{t "prompt.type"}}</label>
-    <input id="answer" name="answer" type="text" lang="{{.AnswerBCP47}}" autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus _="init call me.focus()">
+    <label class="type-label" for="answer">{{.TypeLabel}}</label>
+    <input id="answer" name="answer" type="text" lang="{{.AnswerBCP47}}" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus _="init call me.focus()">
     {{end}}
     <button type="submit">{{t "prompt.submit"}}</button>
   </form>

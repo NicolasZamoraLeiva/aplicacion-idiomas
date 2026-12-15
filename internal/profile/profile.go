@@ -145,6 +145,11 @@ func CurrentPrompt(ctx context.Context, db *sql.DB, sessionID int64) (Prompt, bo
 	return p, err == nil, err
 }
 
+func UpdateChoices(ctx context.Context, db *sql.DB, sessionID int64, choicesJSON string) error {
+	_, err := db.ExecContext(ctx, `UPDATE prompts SET choices_json = ? WHERE session_id = ?`, choicesJSON, sessionID)
+	return err
+}
+
 func SavePrompt(ctx context.Context, db *sql.DB, p Prompt) error {
 	_, err := db.ExecContext(ctx, `
 		INSERT INTO prompts(session_id, item_id, prompt_lang, answer_lang, prompt_text, input_mode, choices_json, accepted_json, answered)
