@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/activity"
+	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/activity/conjugate"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/activity/translate"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/content"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/grade"
@@ -29,6 +30,7 @@ type App struct {
 	content    *sql.DB
 	profile    *sql.DB
 	player     *translate.Service
+	conjugator *conjugate.Service
 	activities []activity.Activity
 	tmpl       *template.Template
 	static     http.Handler
@@ -45,11 +47,13 @@ func New(contentDB, profileDB *sql.DB) (*App, error) {
 		return nil, err
 	}
 	player := &translate.Service{Content: content.Store{DB: contentDB}}
+	conjugator := &conjugate.Service{}
 	return &App{
 		content:    contentDB,
 		profile:    profileDB,
 		player:     player,
-		activities: []activity.Activity{player},
+		conjugator: conjugator,
+		activities: []activity.Activity{player, conjugator},
 		tmpl:       tmpl,
 		static:     http.StripPrefix("/static/", http.FileServer(http.FS(staticFS))),
 	}, nil
@@ -60,6 +64,8 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /", a.handleHome)
 	mux.HandleFunc("GET /activities/translate", a.handleTranslateGET)
 	mux.HandleFunc("POST /activities/translate/answer", a.handleTranslatePOST)
+	mux.HandleFunc("GET /activities/conjugate", a.handleConjugateGET)
+	mux.HandleFunc("POST /activities/conjugate/answer", a.handleConjugatePOST)
 	mux.HandleFunc("GET /settings", a.handleSettingsGET)
 	mux.HandleFunc("POST /settings", a.handleSettingsPOST)
 	mux.HandleFunc("GET /sessions/{id}", a.handleSummary)
@@ -102,7 +108,7 @@ func (a *App) handleSettingsPOST(w http.ResponseWriter, r *http.Request) {
 		clean, err := act.Validate(fields)
 		if err != nil {
 			msg := ui.T("error.invalid")
-			if translate.IsSameLanguage(err) {
+			if translate.IsSameLanguage(err) || conjugate.IsSameLanguage(err) {
 				msg = ui.T("error.same_language")
 			}
 			w.WriteHeader(http.StatusUnprocessableEntity)
@@ -143,6 +149,7 @@ func (a *App) handleSummary(w http.ResponseWriter, r *http.Request) {
 	view := a.base()
 	view.Kind = "summary"
 	view.Title = ui.T("summary.title")
+	view.CurrentActivity = sess.Activity
 	view.SessionID = sess.ID
 	view.ShowScore = sess.Mode == "quiz"
 	view.Total = formatScore(sess.Score)
@@ -215,11 +222,11 @@ func settingsGroup(act activity.Activity, values map[string]string) groupView {
 		if def.ShowWhen != nil {
 			field.WhenKey = def.ShowWhen.Key
 			field.WhenValues = strings.Join(def.ShowWhen.Values, " ")
-			current := values[def.ShowWhen.Key]
-			if current == "" {
-				current = settingDefault(act, def.ShowWhen.Key)
+			field.Hidden = !showWhenVisible(act, values, def.ShowWhen)
+			if def.ShowWhen.And != nil {
+				field.WhenAndKey = def.ShowWhen.And.Key
+				field.WhenAndValues = strings.Join(def.ShowWhen.And.Values, " ")
 			}
-			field.Hidden = !containsValue(def.ShowWhen.Values, current)
 		}
 		for _, opt := range def.Options {
 			field.Options = append(field.Options, optionView{
@@ -241,6 +248,20 @@ func settingDefault(act activity.Activity, key string) string {
 		}
 	}
 	return ""
+}
+
+func showWhenVisible(act activity.Activity, values map[string]string, when *activity.ShowWhen) bool {
+	if when == nil {
+		return true
+	}
+	current := values[when.Key]
+	if current == "" {
+		current = settingDefault(act, when.Key)
+	}
+	if !containsValue(when.Values, current) {
+		return false
+	}
+	return showWhenVisible(act, values, when.And)
 }
 
 func containsValue(values []string, current string) bool {
@@ -399,11 +420,18 @@ type View struct {
 	Progress           string
 	Finished           bool
 	HasPrompt          bool
+	Review             bool
+	ContinueLabel      string
 	Word               string
 	Instruction        string
 	PromptProgress     string
 	Input              string
-	Choices            []translate.Choice
+	Choices            []choiceView
+	AnswerAction       string
+	ChoiceLegend       string
+	TypeLabel          string
+	Table              []cellView
+	AnswerLanguage     string
 	SessionID          int64
 	ItemID             int64
 	PromptBCP47        string
@@ -437,24 +465,43 @@ type categoryView struct {
 }
 
 type fieldView struct {
-	Activity   string
-	Key        string
-	Label      string
-	Help       string
-	Kind       string
-	Value      string
-	WhenKey    string
-	WhenValues string
-	Hidden     bool
-	Min        int
-	Max        int
-	Options    []optionView
+	Activity      string
+	Key           string
+	Label         string
+	Help          string
+	Kind          string
+	Value         string
+	WhenKey       string
+	WhenValues    string
+	WhenAndKey    string
+	WhenAndValues string
+	Hidden        bool
+	Min           int
+	Max           int
+	Options       []optionView
 }
 
 type optionView struct {
 	Value    string
 	Label    string
 	Selected bool
+}
+
+type choiceView struct {
+	Value string
+	Label string
+}
+
+type cellView struct {
+	Slot         string
+	Label        string
+	Text         string
+	Given        string
+	Expected     string
+	Outcome      string
+	OutcomeLabel string
+	Filled       bool
+	Focus        bool
 }
 
 type rowView struct {
@@ -472,11 +519,14 @@ type resultState struct {
 	Points     float64
 }
 
-func (a *App) playView(sess profile.Session, p translate.Prompt, result *resultState) View {
+func (a *App) newPlay(activityID, title, action string, sess profile.Session, result *resultState) View {
 	view := a.base()
 	view.Kind = "play"
-	view.Title = ui.T("activity.translate")
-	view.CurrentActivity = a.player.Info().ID
+	view.Title = title
+	view.CurrentActivity = activityID
+	view.AnswerAction = action
+	view.ChoiceLegend = ui.T("prompt.choose")
+	view.TypeLabel = ui.T("prompt.type")
 	view.SessionID = sess.ID
 	if result != nil {
 		view.HasResult = true
@@ -500,22 +550,34 @@ func (a *App) playView(sess profile.Session, p translate.Prompt, result *resultS
 		view.Total = formatScore(sess.Score)
 		view.Max = strconv.Itoa(sess.QuestionCount)
 		view.Percent = percent(sess.Score, sess.QuestionCount)
+	}
+	return view
+}
+
+func (a *App) playView(sess profile.Session, p translate.Prompt, result *resultState) View {
+	view := a.newPlay(a.player.Info().ID, ui.T("activity.translate"), "/activities/translate/answer", sess, result)
+	if view.Finished {
 		return view
 	}
 	view.HasPrompt = true
 	view.Word = p.Text
 	view.Instruction = instruction(p.AnswerLang)
 	view.Input = p.Input
-	view.Choices = p.Choices
+	for _, choice := range p.Choices {
+		view.Choices = append(view.Choices, choiceView{Value: choice.Value, Label: choice.Label})
+	}
 	view.ItemID = p.ItemID
 	view.PromptBCP47 = bcp(p.PromptLang)
 	view.AnswerBCP47 = bcp(p.AnswerLang)
-	if sess.Mode == "quiz" {
-		view.PromptProgress = fmt.Sprintf(ui.T("prompt.question"), sess.Asked+1, sess.QuestionCount)
-	} else {
-		view.PromptProgress = ui.T("prompt.instant")
-	}
+	view.PromptProgress = promptProgress(sess)
 	return view
+}
+
+func promptProgress(sess profile.Session) string {
+	if sess.Mode == "quiz" {
+		return fmt.Sprintf(ui.T("prompt.question"), sess.Asked+1, sess.QuestionCount)
+	}
+	return ui.T("prompt.instant")
 }
 
 func outcomeLabel(outcome string) string {
@@ -541,6 +603,9 @@ func instruction(answerLang string) string {
 }
 
 func bcp(code string) string {
+	if code == "es" {
+		return "es"
+	}
 	if lang, ok := language.ByCode(code); ok {
 		return lang.BCP47()
 	}

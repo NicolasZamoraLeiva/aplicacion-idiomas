@@ -264,6 +264,34 @@ table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
 th, td { text-align: left; padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 
+.paradigm { margin: 0.8rem 0 0.2rem; }
+.paradigm th[scope="row"] {
+  width: 42%;
+  font-size: 0.95rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+.paradigm td { vertical-align: middle; }
+.paradigm input[type="text"] { font-size: 1.15rem; padding: 0.45rem 0.65rem; }
+.given-form {
+  display: inline-block;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--sidebar);
+  border-radius: 10px;
+  background: #f4f7f5;
+  font-family: Palatino Linotype, Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 1.25rem;
+}
+.paradigm.review td { font-family: Palatino Linotype, Palatino, "Book Antiqua", Georgia, serif; font-size: 1.15rem; }
+.paradigm.review tr.mark-exact td { background: var(--correct-bg); }
+.paradigm.review tr.mark-typo td,
+.paradigm.review tr.mark-slip td,
+.paradigm.review tr.mark-partial td { background: var(--partial-bg); }
+.paradigm.review tr.mark-wrong td { background: var(--wrong-bg); }
+.mark-note { display: block; margin-top: 0.15rem; font-family: "Segoe UI", "Helvetica Neue", sans-serif; font-size: 0.78rem; color: var(--muted); }
+
 .command {
   overflow-x: auto;
   padding: 0.8rem;

@@ -207,21 +207,7 @@ func (a *App) renderPrompt(w http.ResponseWriter, fragment bool, sess profile.Se
 }
 
 func (a *App) ensureSession(ctx context.Context, settings map[string]string) (profile.Session, error) {
-	mode := settings["mode"]
-	if mode != "quiz" {
-		mode = "instant"
-	}
-	if sess, ok, err := profile.FindOpen(ctx, a.profile, a.player.Info().ID, mode); err != nil || ok {
-		return sess, err
-	}
-	questions := 0
-	if mode == "quiz" {
-		questions = atoi(settings["quiz_size"], 10)
-		if questions < 1 {
-			questions = 1
-		}
-	}
-	return profile.CreateSession(ctx, a.profile, a.player.Info().ID, mode, questions)
+	return a.ensureActivitySession(ctx, a.player.Info().ID, settings)
 }
 
 func (a *App) ensurePrompt(ctx context.Context, sess profile.Session, settings map[string]string) (translate.Prompt, error) {

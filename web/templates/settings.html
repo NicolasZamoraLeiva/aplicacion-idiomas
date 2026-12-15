@@ -5,10 +5,14 @@
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
   <form method="post" action="/settings" class="settings" _="on load or change
     js(me)
+      const matches = (activity, key, values) => {
+        if (!key) return true
+        const control = me.elements[activity + '.' + key]
+        return !!(control && (values || '').split(' ').includes(control.value))
+      }
       for (const field of me.querySelectorAll('[data-when-key]')) {
-        const control = me.elements[field.dataset.whenActivity + '.' + field.dataset.whenKey]
-        const allowed = field.dataset.whenValues.split(' ')
-        field.hidden = !(control && allowed.includes(control.value))
+        const activity = field.dataset.whenActivity
+        field.hidden = !(matches(activity, field.dataset.whenKey, field.dataset.whenValues) && matches(activity, field.dataset.whenAndKey, field.dataset.whenAndValues))
       }
       for (const group of me.querySelectorAll('.settings-category')) {
         let visible = false
@@ -25,7 +29,7 @@
       <legend>{{.Label}}</legend>
       {{if .Help}}<p class="category-help">{{.Help}}</p>{{end}}
       {{range .Fields}}
-      <label class="field" {{if .WhenKey}}data-when-activity="{{.Activity}}" data-when-key="{{.WhenKey}}" data-when-values="{{.WhenValues}}"{{end}} {{if .Hidden}}hidden{{end}}>
+      <label class="field"{{if .WhenKey}} data-when-activity="{{.Activity}}" data-when-key="{{.WhenKey}}" data-when-values="{{.WhenValues}}"{{end}}{{if .WhenAndKey}} data-when-and-key="{{.WhenAndKey}}" data-when-and-values="{{.WhenAndValues}}"{{end}}{{if .Hidden}} hidden{{end}}>
         <span>{{.Label}}</span>
         {{if eq .Kind "bool"}}
         <input type="checkbox" name="{{.Activity}}.{{.Key}}" value="1" {{if eq .Value "1"}}checked{{end}}>

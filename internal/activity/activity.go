@@ -14,9 +14,12 @@ type Option struct {
 }
 
 // ShowWhen hides a setting unless another setting currently has one of Values.
+// And, when set, is a second condition that also has to hold. The settings
+// page only evaluates one And; don't chain further.
 type ShowWhen struct {
 	Key    string
 	Values []string
+	And    *ShowWhen
 }
 
 type Setting struct {
