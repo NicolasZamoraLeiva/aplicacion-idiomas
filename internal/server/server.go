@@ -60,6 +60,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /", a.handleHome)
 	mux.HandleFunc("GET /activities/translate", a.handleTranslateGET)
 	mux.HandleFunc("POST /activities/translate/answer", a.handleTranslatePOST)
+	mux.HandleFunc("GET /dictionary", a.handleDictionary)
 	mux.HandleFunc("GET /settings", a.handleSettingsGET)
 	mux.HandleFunc("POST /settings", a.handleSettingsPOST)
 	mux.HandleFunc("GET /sessions/{id}", a.handleSummary)
@@ -387,7 +388,11 @@ type View struct {
 	Title              string
 	CurrentActivity    string
 	SettingsActive     bool
+	DictionaryActive   bool
 	Activities         []activity.Info
+	DictEntries        []dictEntryView
+	DictFilters        []dictFilterView
+	DictRepos          []dictRepoView
 	HasResult          bool
 	Outcome            string
 	OutcomeLabel       string

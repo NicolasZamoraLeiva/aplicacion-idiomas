@@ -1,0 +1,37 @@
+{{define "dictionary"}}
+<section class="panel">
+  <p class="dict-none" hidden>{{t "dict.none"}}</p>
+  {{range .DictEntries}}
+  {{$bcp := .BCP47}}
+  <details class="dict-entry" data-class="{{.Class}}" data-lang="{{.Lang}}" data-search="{{.Search}}" {{if .Hidden}}hidden{{end}}>
+    <summary lang="{{$bcp}}">{{.Headword}}</summary>
+    <div class="dict-card">
+      <p class="dict-meta">{{.Meta}}</p>
+      {{if .Glosses}}
+      <h3>{{t "dict.translations"}}</h3>
+      <ul>
+        {{range .Glosses}}<li>{{.}}</li>{{end}}
+      </ul>
+      {{end}}
+      {{if .Note}}<p>{{.Note}}</p>{{end}}
+      {{range .Tables}}
+      {{if .Caption}}<h3>{{.Caption}}</h3>{{end}}
+      <table>
+        <thead>
+          <tr>{{range .Headers}}<th scope="col">{{.}}</th>{{end}}</tr>
+        </thead>
+        <tbody>
+          {{range .Rows}}
+          <tr>
+            <th scope="row">{{.Label}}</th>
+            {{range .Cells}}<td lang="{{$bcp}}">{{.}}</td>{{end}}
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+      {{end}}
+    </div>
+  </details>
+  {{end}}
+</section>
+{{end}}

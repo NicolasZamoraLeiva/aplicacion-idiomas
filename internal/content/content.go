@@ -127,6 +127,49 @@ func (s Store) answers(ctx context.Context, itemID int64, lang string) ([]Answer
 	return out, rows.Err()
 }
 
+// ListedItem is one stored word plus every translation already imported for it.
+type ListedItem struct {
+	Item
+	Answers []Answer
+}
+
+// List returns every practice word. Answers stay attached to the item they were imported with.
+func (s Store) List(ctx context.Context) ([]ListedItem, error) {
+	rows, err := s.DB.QueryContext(ctx, `
+		SELECT i.id, i.lang, i.text, i.normalized, i.frequency, i.band, i.token_count,
+		       a.answer_lang, a.answer_text, a.normalized
+		FROM items i
+		LEFT JOIN item_answers a ON a.item_id = i.id
+		ORDER BY i.id, a.answer_lang, a.answer_text`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ListedItem
+	for rows.Next() {
+		var item Item
+		var lang, text, norm sql.NullString
+		if err := rows.Scan(
+			&item.ID, &item.Lang, &item.Text, &item.Normalized, &item.Frequency, &item.Band, &item.Tokens,
+			&lang, &text, &norm,
+		); err != nil {
+			return nil, err
+		}
+		if len(out) == 0 || out[len(out)-1].ID != item.ID {
+			out = append(out, ListedItem{Item: item})
+		}
+		if lang.Valid && text.Valid {
+			i := len(out) - 1
+			out[i].Answers = append(out[i].Answers, Answer{
+				Lang:       lang.String,
+				Text:       text.String,
+				Normalized: norm.String,
+			})
+		}
+	}
+	return out, rows.Err()
+}
+
 // Distractors returns other words in lang, never one of the accepted forms.
 // When similar is set, words within one letter of targetLen are preferred.
 func (s Store) Distractors(ctx context.Context, lang string, accepted []string, targetLen int, similar bool, limit int) ([]Answer, error) {
