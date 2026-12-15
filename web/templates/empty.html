@@ -1,9 +1,9 @@
 {{define "empty"}}
 <section class="panel">
-  <h2>{{t "empty.title"}}</h2>
-  <p>{{t "empty.body"}}</p>
+  <h2>{{.T "empty.title"}}</h2>
+  <p>{{.T "empty.body"}}</p>
   <pre class="command">{{.ImportCommand}}</pre>
-  <p>{{t "empty.command_note"}}</p>
+  <p>{{.T "empty.command_note"}}</p>
 </section>
 {{end}}
 

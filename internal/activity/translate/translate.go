@@ -48,52 +48,52 @@ type Request struct {
 	Exclude     []int64
 }
 
-func (s *Service) Info() activity.Info {
-	return activity.Info{ID: activityID, Name: ui.T("activity.translate")}
+func (s *Service) Info(lang string) activity.Info {
+	return activity.Info{ID: activityID, Name: ui.T(lang, "activity.translate")}
 }
 
-func (s *Service) Settings() []activity.Setting {
+func (s *Service) Settings(lang string) []activity.Setting {
 	langs := []activity.Option{
-		{Value: language.English.Code, Label: ui.T("lang.eng")},
-		{Value: language.Russian.Code, Label: ui.T("lang.rus")},
+		{Value: language.English.Code, Label: ui.T(lang, "lang.eng")},
+		{Value: language.Russian.Code, Label: ui.T(lang, "lang.rus")},
 	}
 	return []activity.Setting{
-		{Key: "user_lang", Label: ui.T("setting.user_lang"), Help: ui.T("setting.user_lang.help"), Kind: activity.KindSelect, Options: langs, Default: language.English.Code},
-		{Key: "target_lang", Label: ui.T("setting.target_lang"), Help: ui.T("setting.target_lang.help"), Kind: activity.KindSelect, Options: langs, Default: language.Russian.Code},
-		{Key: "direction", Label: ui.T("setting.direction"), Help: ui.T("setting.direction.help"), Kind: activity.KindSelect, Default: "to_target", Options: []activity.Option{
-			{Value: "to_target", Label: ui.T("setting.direction.to_target")},
-			{Value: "to_user", Label: ui.T("setting.direction.to_user")},
-			{Value: "mixed", Label: ui.T("setting.direction.mixed")},
+		{Key: "user_lang", Label: ui.T(lang, "setting.user_lang"), Help: ui.T(lang, "setting.user_lang.help"), Kind: activity.KindSelect, Options: langs, Default: language.English.Code},
+		{Key: "target_lang", Label: ui.T(lang, "setting.target_lang"), Help: ui.T(lang, "setting.target_lang.help"), Kind: activity.KindSelect, Options: langs, Default: language.Russian.Code},
+		{Key: "direction", Label: ui.T(lang, "setting.direction"), Help: ui.T(lang, "setting.direction.help"), Kind: activity.KindSelect, Default: "to_target", Options: []activity.Option{
+			{Value: "to_target", Label: ui.T(lang, "setting.direction.to_target")},
+			{Value: "to_user", Label: ui.T(lang, "setting.direction.to_user")},
+			{Value: "mixed", Label: ui.T(lang, "setting.direction.mixed")},
 		}},
-		{Key: "mode", Label: ui.T("setting.mode"), Help: ui.T("setting.mode.help"), Kind: activity.KindSelect, Default: "instant", Options: []activity.Option{
-			{Value: "instant", Label: ui.T("setting.mode.instant")},
-			{Value: "quiz", Label: ui.T("setting.mode.quiz")},
+		{Key: "mode", Label: ui.T(lang, "setting.mode"), Help: ui.T(lang, "setting.mode.help"), Kind: activity.KindSelect, Default: "instant", Options: []activity.Option{
+			{Value: "instant", Label: ui.T(lang, "setting.mode.instant")},
+			{Value: "quiz", Label: ui.T(lang, "setting.mode.quiz")},
 		}},
-		{Key: "quiz_size", Label: ui.T("setting.quiz_size"), Help: ui.T("setting.quiz_size.help"), Kind: activity.KindInt, Min: 1, Max: 50, Default: "10"},
-		{Key: "input", Label: ui.T("setting.input"), Kind: activity.KindSelect, Default: "choice", Options: []activity.Option{
-			{Value: "choice", Label: ui.T("setting.input.choice")},
-			{Value: "type", Label: ui.T("setting.input.type")},
+		{Key: "quiz_size", Label: ui.T(lang, "setting.quiz_size"), Help: ui.T(lang, "setting.quiz_size.help"), Kind: activity.KindInt, Min: 1, Max: 50, Default: "10"},
+		{Key: "input", Label: ui.T(lang, "setting.input"), Kind: activity.KindSelect, Default: "choice", Options: []activity.Option{
+			{Value: "choice", Label: ui.T(lang, "setting.input.choice")},
+			{Value: "type", Label: ui.T(lang, "setting.input.type")},
 		}},
-		{Key: "option_count", Label: ui.T("setting.option_count"), Help: ui.T("setting.option_count.help"), Kind: activity.KindInt, Min: 3, Max: 6, Default: "4"},
-		{Key: "tolerance", Label: ui.T("setting.tolerance"), Help: ui.T("setting.tolerance.help"), Kind: activity.KindInt, Min: 0, Max: 3, Default: "1"},
-		{Key: "difficulty", Label: ui.T("setting.difficulty"), Help: ui.T("setting.difficulty.help"), Kind: activity.KindSelect, Default: "0", Options: []activity.Option{
-			{Value: "0", Label: ui.T("setting.difficulty.any")},
-			{Value: "1", Label: ui.T("setting.difficulty.1")},
-			{Value: "2", Label: ui.T("setting.difficulty.2")},
-			{Value: "3", Label: ui.T("setting.difficulty.3")},
-			{Value: "4", Label: ui.T("setting.difficulty.4")},
-			{Value: "5", Label: ui.T("setting.difficulty.5")},
+		{Key: "option_count", Label: ui.T(lang, "setting.option_count"), Help: ui.T(lang, "setting.option_count.help"), Kind: activity.KindInt, Min: 3, Max: 6, Default: "4"},
+		{Key: "tolerance", Label: ui.T(lang, "setting.tolerance"), Help: ui.T(lang, "setting.tolerance.help"), Kind: activity.KindInt, Min: 0, Max: 3, Default: "1"},
+		{Key: "difficulty", Label: ui.T(lang, "setting.difficulty"), Help: ui.T(lang, "setting.difficulty.help"), Kind: activity.KindSelect, Default: "0", Options: []activity.Option{
+			{Value: "0", Label: ui.T(lang, "setting.difficulty.any")},
+			{Value: "1", Label: ui.T(lang, "setting.difficulty.1")},
+			{Value: "2", Label: ui.T(lang, "setting.difficulty.2")},
+			{Value: "3", Label: ui.T(lang, "setting.difficulty.3")},
+			{Value: "4", Label: ui.T(lang, "setting.difficulty.4")},
+			{Value: "5", Label: ui.T(lang, "setting.difficulty.5")},
 		}},
-		{Key: "distractors", Label: ui.T("setting.distractors"), Help: ui.T("setting.distractors.help"), Kind: activity.KindSelect, Default: "random", Options: []activity.Option{
-			{Value: "random", Label: ui.T("setting.distractors.random")},
-			{Value: "length", Label: ui.T("setting.distractors.length")},
+		{Key: "distractors", Label: ui.T(lang, "setting.distractors"), Help: ui.T(lang, "setting.distractors.help"), Kind: activity.KindSelect, Default: "random", Options: []activity.Option{
+			{Value: "random", Label: ui.T(lang, "setting.distractors.random")},
+			{Value: "length", Label: ui.T(lang, "setting.distractors.length")},
 		}},
-		{Key: "max_tokens", Label: ui.T("setting.max_tokens"), Help: ui.T("setting.max_tokens.help"), Kind: activity.KindInt, Min: 1, Max: 1, Default: "1"},
+		{Key: "max_tokens", Label: ui.T(lang, "setting.max_tokens"), Help: ui.T(lang, "setting.max_tokens.help"), Kind: activity.KindInt, Min: 1, Max: 1, Default: "1"},
 	}
 }
 
 func (s *Service) Validate(values map[string]string) (map[string]string, error) {
-	clean, err := activity.Check(s.Settings(), values)
+	clean, err := activity.Check(s.Settings(ui.Spanish), values)
 	if err != nil {
 		return nil, err
 	}

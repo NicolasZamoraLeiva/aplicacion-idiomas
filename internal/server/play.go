@@ -10,6 +10,7 @@ import (
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/activity/translate"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/content"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/profile"
+	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/ui"
 )
 
 func (a *App) handleTranslateGET(w http.ResponseWriter, r *http.Request) {
@@ -23,16 +24,21 @@ func (a *App) handleTranslatePOST(w http.ResponseWriter, r *http.Request) {
 	defer a.mu.Unlock()
 	fragment := r.URL.Query().Get("fragment") == "1"
 	if err := r.ParseForm(); err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
+		return
+	}
+	lang, err := a.interfaceLang(r.Context())
+	if err != nil {
+		a.fail(w, r, err)
 		return
 	}
 	n, err := a.countItems(r)
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
 	if n == 0 {
-		a.render(w, a.emptyView(), fragment)
+		a.render(w, a.emptyView(lang), fragment)
 		return
 	}
 	sessionID, err1 := strconv.ParseInt(r.FormValue("session_id"), 10, 64)
@@ -47,14 +53,14 @@ func (a *App) handleTranslatePOST(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if sess.Finished {
-		view := a.playView(sess, translate.Prompt{}, nil)
+		view := a.playView(lang, sess, translate.Prompt{}, nil)
 		view.HasResult = false
 		a.render(w, view, fragment)
 		return
 	}
 	row, ok, err := profile.CurrentPrompt(r.Context(), a.profile, sess.ID)
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
 	if !ok || row.ItemID != itemID {
@@ -63,7 +69,7 @@ func (a *App) handleTranslatePOST(w http.ResponseWriter, r *http.Request) {
 	}
 	prompt, err := decodePrompt(row)
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
 	if row.Answered {
@@ -72,7 +78,7 @@ func (a *App) handleTranslatePOST(w http.ResponseWriter, r *http.Request) {
 	}
 	settings, err := a.translateSettings(r.Context())
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
 	raw := r.FormValue("answer")
@@ -86,7 +92,7 @@ func (a *App) handleTranslatePOST(w http.ResponseWriter, r *http.Request) {
 		Outcome:    result.Outcome,
 	}, sess.Mode == "quiz" && sess.Asked+1 >= sess.QuestionCount)
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
 	if !recorded {
@@ -101,27 +107,32 @@ func (a *App) handleTranslatePOST(w http.ResponseWriter, r *http.Request) {
 		Points:     result.Points,
 	}
 	if updated.Finished {
-		a.render(w, a.playView(updated, translate.Prompt{}, state), fragment)
+		a.render(w, a.playView(lang, updated, translate.Prompt{}, state), fragment)
 		return
 	}
 	next, err := a.ensurePrompt(r.Context(), updated, settings)
 	if errors.Is(err, content.ErrNone) {
-		view := a.playView(updated, translate.Prompt{}, state)
+		view := a.playView(lang, updated, translate.Prompt{}, state)
 		view.HasPrompt = false
 		a.render(w, view, fragment)
 		return
 	}
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
-	a.render(w, a.playView(updated, next, state), fragment)
+	a.render(w, a.playView(lang, updated, next, state), fragment)
 }
 
 func (a *App) showAnsweredAgain(w http.ResponseWriter, r *http.Request, fragment bool, sess profile.Session, prompt translate.Prompt) {
+	lang, err := a.interfaceLang(r.Context())
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	attempt, ok, err := profile.LastAttempt(r.Context(), a.profile, sess.ID, prompt.ItemID)
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
 	var state *resultState
@@ -135,66 +146,71 @@ func (a *App) showAnsweredAgain(w http.ResponseWriter, r *http.Request, fragment
 		}
 	}
 	if sess.Finished {
-		a.render(w, a.playView(sess, translate.Prompt{}, state), fragment)
+		a.render(w, a.playView(lang, sess, translate.Prompt{}, state), fragment)
 		return
 	}
 	settings, err := a.translateSettings(r.Context())
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
 	next, err := a.ensurePrompt(r.Context(), sess, settings)
 	if errors.Is(err, content.ErrNone) {
-		a.render(w, a.noItemsView(), fragment)
+		a.render(w, a.noItemsView(lang), fragment)
 		return
 	}
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
 	fresh, err := profile.LoadSession(r.Context(), a.profile, sess.ID)
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
-	a.render(w, a.playView(fresh, next, state), fragment)
+	a.render(w, a.playView(lang, fresh, next, state), fragment)
 }
 
 func (a *App) showTranslate(w http.ResponseWriter, r *http.Request, fragment bool, state *resultState) {
+	lang, err := a.interfaceLang(r.Context())
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	n, err := a.countItems(r)
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
 	if n == 0 {
-		a.render(w, a.emptyView(), fragment)
+		a.render(w, a.emptyView(lang), fragment)
 		return
 	}
 	settings, err := a.translateSettings(r.Context())
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
 	sess, err := a.ensureSession(r.Context(), settings)
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
 	prompt, err := a.ensurePrompt(r.Context(), sess, settings)
 	if errors.Is(err, content.ErrNone) {
-		a.render(w, a.noItemsView(), fragment)
+		a.render(w, a.noItemsView(lang), fragment)
 		return
 	}
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
 	fresh, err := profile.LoadSession(r.Context(), a.profile, sess.ID)
 	if err != nil {
-		a.fail(w, err)
+		a.fail(w, r, err)
 		return
 	}
-	a.render(w, a.playView(fresh, prompt, state), fragment)
+	a.render(w, a.playView(lang, fresh, prompt, state), fragment)
 }
 
 func (a *App) ensureSession(ctx context.Context, settings map[string]string) (profile.Session, error) {
@@ -202,7 +218,7 @@ func (a *App) ensureSession(ctx context.Context, settings map[string]string) (pr
 	if mode != "quiz" {
 		mode = "instant"
 	}
-	if sess, ok, err := profile.FindOpen(ctx, a.profile, a.player.Info().ID, mode); err != nil || ok {
+	if sess, ok, err := profile.FindOpen(ctx, a.profile, a.player.Info(ui.Spanish).ID, mode); err != nil || ok {
 		return sess, err
 	}
 	questions := 0
@@ -212,7 +228,7 @@ func (a *App) ensureSession(ctx context.Context, settings map[string]string) (pr
 			questions = 1
 		}
 	}
-	return profile.CreateSession(ctx, a.profile, a.player.Info().ID, mode, questions)
+	return profile.CreateSession(ctx, a.profile, a.player.Info(ui.Spanish).ID, mode, questions)
 }
 
 func (a *App) ensurePrompt(ctx context.Context, sess profile.Session, settings map[string]string) (translate.Prompt, error) {

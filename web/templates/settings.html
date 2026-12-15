@@ -1,28 +1,133 @@
 {{define "settings"}}
 <section class="panel">
-  <p>{{t "settings.intro"}}</p>
-  {{if .Saved}}<p class="notice" role="status">{{t "settings.saved"}}</p>{{end}}
+  <p>{{.T "settings.intro"}}</p>
+  {{if .Saved}}<p class="notice" role="status">{{.T "settings.saved"}}</p>{{end}}
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
   <form method="post" action="/settings" class="settings">
-    {{range .Fields}}
-    <label class="field">
-      <span>{{.Label}}</span>
-      {{if eq .Kind "select"}}
-      <select name="{{.Key}}">
-        {{range .Options}}
-        <option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>
-        {{end}}
-      </select>
-      {{else}}
-      <input type="number" name="{{.Key}}" value="{{.Value}}" min="{{.Min}}" max="{{.Max}}" step="1" required>
-      {{end}}
-      {{if .Help}}<small>{{.Help}}</small>{{end}}
-    </label>
-    {{end}}
-    <button type="submit">{{t "settings.save"}}</button>
+    <fieldset class="settings-category">
+      <legend>{{.T "setting.category.languages"}}</legend>
+      <div class="field">
+        <span id="ui-lang-label">{{.T "setting.ui_lang"}}</span>
+        <div class="flag-menu" _="on click from elsewhere
+            js(me)
+              me.classList.remove('open')
+              me.querySelector('.flag-menu-toggle').setAttribute('aria-expanded', 'false')
+            end
+          on keydown[key=='Escape'] from window
+            js(me)
+              me.classList.remove('open')
+              me.querySelector('.flag-menu-toggle').setAttribute('aria-expanded', 'false')
+            end">
+          <button type="button" class="flag-menu-toggle" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ui-lang-label" _="on click
+              js(me)
+                const menu = me.closest('.flag-menu')
+                const open = menu.classList.toggle('open')
+                me.setAttribute('aria-expanded', open ? 'true' : 'false')
+              end">
+            {{template "flagEs" .}}
+            {{template "flagEn" .}}
+            {{template "flagRu" .}}
+            <span class="flag-name name-es">{{.T "ui_lang.es"}}</span>
+            <span class="flag-name name-en">{{.T "ui_lang.en"}}</span>
+            <span class="flag-name name-ru">{{.T "ui_lang.ru"}}</span>
+          </button>
+          <div class="flag-menu-list" role="listbox" aria-labelledby="ui-lang-label" _="on click or change
+              js(me)
+                const menu = me.closest('.flag-menu')
+                menu.classList.remove('open')
+                menu.querySelector('.flag-menu-toggle').setAttribute('aria-expanded', 'false')
+              end">
+            <label class="flag-option">
+              <input type="radio" name="ui.lang" value="es" {{if eq .Lang "es"}}checked{{end}} required>
+              {{template "flagEs" .}}
+              <span>{{.T "ui_lang.es"}}</span>
+            </label>
+            <label class="flag-option">
+              <input type="radio" name="ui.lang" value="en" {{if eq .Lang "en"}}checked{{end}}>
+              {{template "flagEn" .}}
+              <span>{{.T "ui_lang.en"}}</span>
+            </label>
+            <label class="flag-option">
+              <input type="radio" name="ui.lang" value="ru" {{if eq .Lang "ru"}}checked{{end}}>
+              {{template "flagRu" .}}
+              <span>{{.T "ui_lang.ru"}}</span>
+            </label>
+          </div>
+        </div>
+        <small>{{.T "setting.ui_lang.help"}}</small>
+      </div>
+      {{range .LanguageFields}}{{template "settingField" .}}{{end}}
+    </fieldset>
+    {{range .Fields}}{{template "settingField" .}}{{end}}
+    <button type="submit">{{.T "settings.save"}}</button>
   </form>
-  <h2>{{t "settings.about"}}</h2>
-  <p>{{t "about.tatoeba"}}</p>
-  <p>{{t "empty.command_note"}}</p>
+  <h2>{{.T "settings.about"}}</h2>
+  <p>{{.T "about.tatoeba"}}</p>
+  <p>{{.T "empty.command_note"}}</p>
 </section>
+{{end}}
+
+{{define "flagEs"}}
+<span class="flag flag-es" aria-hidden="true">
+  <span class="half chile">
+    <svg viewBox="0 0 60 40" focusable="false">
+      <rect width="60" height="40" fill="#d52b1e"/>
+      <rect width="60" height="20" fill="#fff"/>
+      <rect width="20" height="20" fill="#0039a6"/>
+      <polygon fill="#fff" points="10,5.2 11.12,8.46 14.57,8.52 11.81,10.59 12.82,13.88 10,11.9 7.18,13.88 8.19,10.59 5.44,8.52 8.88,8.46"/>
+    </svg>
+  </span>
+  <span class="half argentina">
+    <svg viewBox="0 0 60 40" focusable="false">
+      <rect width="60" height="40" fill="#74acdf"/>
+      <rect y="13.33" width="60" height="13.34" fill="#fff"/>
+      <g transform="translate(43 20)" fill="#f6b40e" stroke="#f6b40e" stroke-width="1.15" stroke-linecap="round">
+        <circle r="2.55" stroke="none"/>
+        <path fill="none" d="M0-5.1V-3.2M0 3.2V5.1M-5.1 0H-3.2M3.2 0H5.1M-3.6-3.6-2.25-2.25M2.25 2.25 3.6 3.6M3.6-3.6 2.25-2.25M-2.25 2.25-3.6 3.6"/>
+      </g>
+    </svg>
+  </span>
+  <svg class="cut" viewBox="0 0 60 40" focusable="false">
+    <line x1="60" y1="0" x2="0" y2="40" stroke="#fff" stroke-width="3.2"/>
+    <line x1="60" y1="0" x2="0" y2="40" stroke="#1e1a16" stroke-width="1.35"/>
+  </svg>
+</span>
+{{end}}
+
+{{define "flagEn"}}
+<span class="flag flag-en" aria-hidden="true">
+  <svg viewBox="0 0 60 30" focusable="false">
+    <rect width="60" height="30" fill="#012169"/>
+    <path d="M0 0 L60 30 M60 0 L0 30" stroke="#fff" stroke-width="6"/>
+    <path d="M0 0 L60 30 M60 0 L0 30" stroke="#c8102e" stroke-width="4"/>
+    <path d="M30 0 V30 M0 15 H60" stroke="#fff" stroke-width="10"/>
+    <path d="M30 0 V30 M0 15 H60" stroke="#c8102e" stroke-width="6"/>
+  </svg>
+</span>
+{{end}}
+
+{{define "flagRu"}}
+<span class="flag flag-ru" aria-hidden="true">
+  <svg viewBox="0 0 60 40" focusable="false">
+    <rect width="60" height="40" fill="#d52b1e"/>
+    <rect width="60" height="26.67" fill="#0039a6"/>
+    <rect width="60" height="13.33" fill="#fff"/>
+  </svg>
+</span>
+{{end}}
+
+{{define "settingField"}}
+<label class="field">
+  <span>{{.Label}}</span>
+  {{if eq .Kind "select"}}
+  <select name="{{.Key}}">
+    {{range .Options}}
+    <option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>
+    {{end}}
+  </select>
+  {{else}}
+  <input type="number" name="{{.Key}}" value="{{.Value}}" min="{{.Min}}" max="{{.Max}}" step="1" required>
+  {{end}}
+  {{if .Help}}<small>{{.Help}}</small>{{end}}
+</label>
 {{end}}

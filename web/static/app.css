@@ -195,6 +195,108 @@ button, .button {
 .percent { margin-top: 0; color: var(--muted); }
 
 .settings { display: grid; gap: 0.95rem; margin-top: 1rem; }
+.settings-category {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 0;
+  padding: 0.85rem 0.95rem 1rem;
+  display: grid;
+  gap: 0.85rem;
+  overflow: visible;
+}
+.settings-category legend { padding: 0 0.35rem; font-weight: 700; }
+.flag-menu { position: relative; }
+.flag-menu-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  margin-top: 0;
+  min-height: 44px;
+  padding: 0.45rem 0.8rem;
+  background: #fff;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+.flag-menu-toggle::after {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-left: auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-0.12rem) rotate(45deg);
+  opacity: 0.7;
+}
+.flag-menu-toggle .flag,
+.flag-menu-toggle .flag-name { display: none; }
+.flag-menu:has(input[value="es"]:checked) .flag-menu-toggle .flag-es,
+.flag-menu:has(input[value="es"]:checked) .flag-menu-toggle .name-es,
+.flag-menu:has(input[value="en"]:checked) .flag-menu-toggle .flag-en,
+.flag-menu:has(input[value="en"]:checked) .flag-menu-toggle .name-en,
+.flag-menu:has(input[value="ru"]:checked) .flag-menu-toggle .flag-ru,
+.flag-menu:has(input[value="ru"]:checked) .flag-menu-toggle .name-ru { display: block; }
+.flag-menu-list {
+  display: none;
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  right: 0;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0.3rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(30, 26, 22, 0.14);
+}
+.flag-menu.open .flag-menu-list { display: grid; }
+.flag-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 40px;
+  margin: 0;
+  padding: 0.35rem 0.55rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.flag-option:hover,
+.flag-option:has(input:focus-visible),
+.flag-option:has(input:checked) { background: #f4f7f5; }
+.flag-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+.flag {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(30, 26, 22, 0.28);
+}
+.flag-es, .flag-ru { width: 1.7rem; height: 1.13rem; }
+.flag-en { width: 1.7rem; height: 0.85rem; }
+.flag svg, .flag-es .half, .flag-es .cut {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.flag-es .chile { clip-path: polygon(0 0, 100% 0, 0 100%); }
+.flag-es .argentina { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .field { display: grid; gap: 0.25rem; }
 .field small, .notice, .error { color: var(--muted); }
 .error { color: var(--wrong); }

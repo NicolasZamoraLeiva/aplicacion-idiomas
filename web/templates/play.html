@@ -2,25 +2,25 @@
 {{if .HasResult}}
 <section class="result result-{{.Outcome}}" role="status">
   <p class="outcome">{{.OutcomeLabel}}</p>
-  <p>{{t "result.given"}} <strong>{{.Given}}</strong></p>
-  <p>{{t "result.accepted"}}</p>
+  <p>{{.T "result.given"}} <strong>{{.Given}}</strong></p>
+  <p>{{.T "result.accepted"}}</p>
   <ul class="accepted">
     {{range .Accepted}}<li lang="{{$.ResultBCP47}}">{{.}}</li>{{end}}
   </ul>
   {{if .ShowScore}}
-  <p>{{t "result.points"}} <strong>{{.Points}}</strong></p>
+  <p>{{.T "result.points"}} <strong>{{.Points}}</strong></p>
   <p>{{.Progress}}</p>
   {{end}}
 </section>
 {{end}}
 {{if .Finished}}
 <section class="panel score-panel">
-  <h2>{{t "summary.title"}}</h2>
+  <h2>{{.T "summary.title"}}</h2>
   <p class="score">{{.Total}} / {{.Max}}</p>
   <p class="percent">{{.Percent}}%</p>
   <p class="actions">
-    <a class="button" href="/sessions/{{.SessionID}}">{{t "summary.details"}}</a>
-    <a class="button button-secondary" href="/activities/translate">{{t "summary.again"}}</a>
+    <a class="button" href="/sessions/{{.SessionID}}">{{.T "summary.details"}}</a>
+    <a class="button button-secondary" href="/activities/translate">{{.T "summary.again"}}</a>
   </p>
 </section>
 {{else if .HasPrompt}}
@@ -41,7 +41,7 @@
     <input type="hidden" name="item_id" value="{{.ItemID}}">
     {{if eq .Input "choice"}}
     <fieldset>
-      <legend class="visually-hidden">{{t "prompt.choose"}}</legend>
+      <legend class="visually-hidden">{{.T "prompt.choose"}}</legend>
       {{range .Choices}}
       <label class="choice">
         <input type="radio" name="answer" value="{{.Value}}" required>
@@ -50,10 +50,10 @@
       {{end}}
     </fieldset>
     {{else}}
-    <label class="type-label" for="answer">{{t "prompt.type"}}</label>
+    <label class="type-label" for="answer">{{.T "prompt.type"}}</label>
     <input id="answer" name="answer" type="text" lang="{{.AnswerBCP47}}" autocomplete="off" autocapitalize="off" spellcheck="false" required>
     {{end}}
-    <button type="submit">{{t "prompt.submit"}}</button>
+    <button type="submit">{{.T "prompt.submit"}}</button>
   </form>
 </section>
 {{end}}

@@ -46,8 +46,14 @@ func TestTranslateFlow(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	settings := get(t, srv.URL+"/settings")
-	if !strings.Contains(settings, "Idioma del usuario") || !strings.Contains(settings, "Tolerancia al escribir") {
+	if !strings.Contains(settings, "Idioma origen") || !strings.Contains(settings, "Tolerancia al escribir") {
 		t.Fatal("settings page is missing generated fields")
+	}
+	if !strings.Contains(settings, "Configuración de idioma") || !strings.Contains(settings, "Idioma de la interfaz") || !strings.Contains(settings, "flag-es") || !strings.Contains(settings, "flag-en") || !strings.Contains(settings, "flag-ru") || !strings.Contains(settings, `value="ru"`) {
+		t.Fatal("settings page is missing the interface language")
+	}
+	if !strings.Contains(settings, `lang="es"`) || !strings.Contains(settings, `name="ui.lang"`) || !strings.Contains(settings, `value="es" checked`) {
+		t.Fatal("Spanish should be the default interface language")
 	}
 	bad := defaultSettings()
 	bad.Set("target_lang", "eng")
@@ -113,6 +119,32 @@ func TestTranslateFlow(t *testing.T) {
 	_, body = post(t, srv.URL+"/activities/translate/answer", answer)
 	if !strings.Contains(body, "Casi") || !strings.Contains(body, "Resultado") {
 		t.Fatalf("quiz result:\n%s", body)
+	}
+
+	english := defaultSettings()
+	english.Set("ui.lang", "en")
+	res, body = post(t, srv.URL+"/settings", english)
+	if res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("save English: %d %s", res.StatusCode, body)
+	}
+	settings = get(t, srv.URL+"/settings?saved=1")
+	if !strings.Contains(settings, `lang="en"`) || !strings.Contains(settings, "Interface language") || !strings.Contains(settings, "Source language") || !strings.Contains(settings, "Settings saved.") {
+		t.Fatalf("English settings:\n%s", settings)
+	}
+	page = get(t, srv.URL+"/activities/translate")
+	if !strings.Contains(page, "Translate into Russian") || !strings.Contains(page, "Activities") {
+		t.Fatalf("English practice:\n%s", page)
+	}
+
+	russian := defaultSettings()
+	russian.Set("ui.lang", "ru")
+	res, body = post(t, srv.URL+"/settings", russian)
+	if res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("save Russian: %d %s", res.StatusCode, body)
+	}
+	settings = get(t, srv.URL+"/settings?saved=1")
+	if !strings.Contains(settings, `lang="ru"`) || !strings.Contains(settings, "Язык интерфейса") || !strings.Contains(settings, "Исходный язык") || !strings.Contains(settings, "Настройки сохранены.") {
+		t.Fatalf("Russian settings:\n%s", settings)
 	}
 }
 

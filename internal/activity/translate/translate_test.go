@@ -8,6 +8,7 @@ import (
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/content"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/grade"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/storage"
+	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/ui"
 )
 
 func TestDirectionAndGrading(t *testing.T) {
@@ -94,7 +95,7 @@ func TestDirectionAndGrading(t *testing.T) {
 func TestValidateLanguages(t *testing.T) {
 	svc := &Service{}
 	values := map[string]string{}
-	for _, def := range svc.Settings() {
+	for _, def := range svc.Settings(ui.Spanish) {
 		values[def.Key] = def.Default
 	}
 	if _, err := svc.Validate(values); err != nil {
@@ -104,7 +105,7 @@ func TestValidateLanguages(t *testing.T) {
 	if _, err := svc.Validate(values); !IsSameLanguage(err) {
 		t.Fatalf("err = %v", err)
 	}
-	if svc.Settings()[len(svc.Settings())-1].Max != 1 {
+	if svc.Settings(ui.Spanish)[len(svc.Settings(ui.Spanish))-1].Max != 1 {
 		t.Fatal("text length is capped at one token")
 	}
 }

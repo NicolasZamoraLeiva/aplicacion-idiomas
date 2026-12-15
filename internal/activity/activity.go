@@ -29,8 +29,8 @@ type Info struct {
 }
 
 type Activity interface {
-	Info() Info
-	Settings() []Setting
+	Info(lang string) Info
+	Settings(lang string) []Setting
 	Validate(values map[string]string) (map[string]string, error)
 }
 
