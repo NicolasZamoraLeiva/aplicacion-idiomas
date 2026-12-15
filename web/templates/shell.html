@@ -40,7 +40,7 @@
 {{end}}
 
 {{define "stage"}}
-  {{if eq .Kind "play"}}{{template "play" .}}{{end}}
+  {{if eq .Kind "play"}}{{if eq .Layout "prefix"}}{{template "play-prefix" .}}{{else}}{{template "play" .}}{{end}}{{end}}
   {{if eq .Kind "settings"}}{{template "settings" .}}{{end}}
   {{if eq .Kind "summary"}}{{template "summary" .}}{{end}}
   {{if eq .Kind "empty"}}{{template "empty" .}}{{end}}

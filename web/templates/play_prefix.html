@@ -1,0 +1,107 @@
+{{define "play-prefix"}}
+{{if .Review}}
+<section class="result result-{{.Outcome}}" role="status">
+  <p class="outcome">{{.OutcomeLabel}}</p>
+  {{if .ShowScore}}
+  <p>{{t "result.points"}} <strong>{{.Points}}</strong></p>
+  <p>{{.Progress}}</p>
+  {{end}}
+</section>
+<section class="prompt">
+  <p class="instruction">{{.Instruction}}</p>
+  {{if .PromptProgress}}<p class="progress">{{.PromptProgress}}</p>{{end}}
+  <table class="paradigm review">
+    <thead>
+      <tr>
+        <th>{{.CueHeading}}</th>
+        <th>{{t "prompt.table.yours"}}</th>
+        <th>{{t "prompt.table.expected"}}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Table}}
+      <tr class="mark-{{.Outcome}}">
+        <th scope="row" lang="{{$.CueBCP47}}">{{.Cue}}</th>
+        <td lang="{{$.AnswerBCP47}}">
+          {{.Given}}
+          <span class="mark-note">{{.OutcomeLabel}}</span>
+        </td>
+        <td lang="{{$.AnswerBCP47}}">{{.Expected}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  <form method="post" action="/activities/prefix/answer" _="on submit
+    halt the event
+    js(me)
+      return new URLSearchParams(new FormData(me)).toString()
+    end
+    set payload to it
+    fetch /activities/prefix/answer?fragment=1 with method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:payload
+    set #stage.innerHTML to it
+    _hyperscript.processNode(#stage)">
+    <input type="hidden" name="session_id" value="{{.SessionID}}">
+    <input type="hidden" name="item_id" value="{{.ItemID}}">
+    <input type="hidden" name="continue" value="1">
+    <button type="submit">{{.ContinueLabel}}</button>
+  </form>
+</section>
+{{else if .Finished}}
+<section class="panel score-panel">
+  <h2>{{t "summary.title"}}</h2>
+  <p class="score">{{.Total}} / {{.Max}}</p>
+  <p class="percent">{{.Percent}}%</p>
+  <p class="actions">
+    <a class="button" href="/sessions/{{.SessionID}}">{{t "summary.details"}}</a>
+    <a class="button button-secondary" href="/activities/prefix">{{t "summary.again"}}</a>
+  </p>
+</section>
+{{else if .HasPrompt}}
+<section class="prompt">
+  <p class="instruction">{{.Instruction}}</p>
+  {{if .PromptProgress}}<p class="progress">{{.PromptProgress}}</p>{{end}}
+  <p class="word" lang="{{.PromptBCP47}}">{{.Word}}</p>
+  <form method="post" action="/activities/prefix/answer" _="on submit
+    halt the event
+    js(me)
+      return new URLSearchParams(new FormData(me)).toString()
+    end
+    set payload to it
+    fetch /activities/prefix/answer?fragment=1 with method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:payload
+    set #stage.innerHTML to it
+    _hyperscript.processNode(#stage)">
+    <input type="hidden" name="session_id" value="{{.SessionID}}">
+    <input type="hidden" name="item_id" value="{{.ItemID}}">
+    <table class="paradigm">
+      <thead>
+        <tr>
+          <th lang="{{.PromptBCP47}}">{{.PromptLanguage}}</th>
+          <th lang="{{.AnswerBCP47}}">{{.AnswerLanguage}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range $i, $row := .Table}}
+        <tr>
+          {{if $.PrefixMode}}
+          <td>
+            <span class="prefix-blank">
+              <input type="text" name="cell_{{$row.Slot}}" aria-label="{{$row.Show}}" lang="{{$.PromptBCP47}}" autocomplete="off" autocapitalize="off" spellcheck="false" {{if eq $i 0}}autofocus _="init call me.focus()"{{end}}>
+              <span class="prefix-base" lang="{{$.PromptBCP47}}">{{$row.Base}}</span>
+            </span>
+          </td>
+          <td><span class="given-form" lang="{{$.AnswerBCP47}}">{{$row.Show}}</span></td>
+          {{else}}
+          <td><span class="given-form" lang="{{$.PromptBCP47}}">{{$row.Show}}</span></td>
+          <td>
+            <input type="text" name="cell_{{$row.Slot}}" aria-label="{{$row.Show}}" lang="{{$.AnswerBCP47}}" autocomplete="off" autocapitalize="off" spellcheck="false" {{if eq $i 0}}autofocus _="init call me.focus()"{{end}}>
+          </td>
+          {{end}}
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    <button type="submit">{{t "prompt.submit"}}</button>
+  </form>
+</section>
+{{end}}
+{{end}}

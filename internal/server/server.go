@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/activity"
+	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/activity/prefix"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/activity/translate"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/content"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/grade"
@@ -29,6 +30,7 @@ type App struct {
 	content    *sql.DB
 	profile    *sql.DB
 	player     *translate.Service
+	prefixes   *prefix.Service
 	activities []activity.Activity
 	tmpl       *template.Template
 	static     http.Handler
@@ -45,11 +47,13 @@ func New(contentDB, profileDB *sql.DB) (*App, error) {
 		return nil, err
 	}
 	player := &translate.Service{Content: content.Store{DB: contentDB}}
+	prefixes := &prefix.Service{}
 	return &App{
 		content:    contentDB,
 		profile:    profileDB,
 		player:     player,
-		activities: []activity.Activity{player},
+		prefixes:   prefixes,
+		activities: []activity.Activity{player, prefixes},
 		tmpl:       tmpl,
 		static:     http.StripPrefix("/static/", http.FileServer(http.FS(staticFS))),
 	}, nil
@@ -60,6 +64,8 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /", a.handleHome)
 	mux.HandleFunc("GET /activities/translate", a.handleTranslateGET)
 	mux.HandleFunc("POST /activities/translate/answer", a.handleTranslatePOST)
+	mux.HandleFunc("GET /activities/prefix", a.handlePrefixGET)
+	mux.HandleFunc("POST /activities/prefix/answer", a.handlePrefixPOST)
 	mux.HandleFunc("GET /settings", a.handleSettingsGET)
 	mux.HandleFunc("POST /settings", a.handleSettingsPOST)
 	mux.HandleFunc("GET /sessions/{id}", a.handleSummary)
@@ -102,7 +108,7 @@ func (a *App) handleSettingsPOST(w http.ResponseWriter, r *http.Request) {
 		clean, err := act.Validate(fields)
 		if err != nil {
 			msg := ui.T("error.invalid")
-			if translate.IsSameLanguage(err) {
+			if translate.IsSameLanguage(err) || prefix.IsSameLanguage(err) {
 				msg = ui.T("error.same_language")
 			}
 			w.WriteHeader(http.StatusUnprocessableEntity)
@@ -313,11 +319,15 @@ func inheritTolerance(stored map[string]string) {
 }
 
 func (a *App) translateSettings(ctx context.Context) (map[string]string, error) {
+	return a.activitySettings(ctx, a.player.Info().ID)
+}
+
+func (a *App) activitySettings(ctx context.Context, activityID string) (map[string]string, error) {
 	all, err := a.loadSettings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return all[a.player.Info().ID], nil
+	return all[activityID], nil
 }
 
 func (a *App) base() View {
@@ -422,6 +432,26 @@ type View struct {
 	Message            string
 	MessageLink        string
 	MessageLinkLabel   string
+	Layout             string
+	Review             bool
+	ContinueLabel      string
+	PrefixMode         bool
+	PromptLanguage     string
+	AnswerLanguage     string
+	CueHeading         string
+	CueBCP47           string
+	Table              []cellView
+}
+
+type cellView struct {
+	Slot         string
+	Show         string
+	Base         string
+	Cue          string
+	Given        string
+	Expected     string
+	Outcome      string
+	OutcomeLabel string
 }
 
 type groupView struct {

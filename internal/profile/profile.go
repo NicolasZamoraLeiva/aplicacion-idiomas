@@ -163,6 +163,11 @@ func SavePrompt(ctx context.Context, db *sql.DB, p Prompt) error {
 	return err
 }
 
+func UpdateChoices(ctx context.Context, db *sql.DB, sessionID int64, choicesJSON string) error {
+	_, err := db.ExecContext(ctx, `UPDATE prompts SET choices_json = ? WHERE session_id = ?`, choicesJSON, sessionID)
+	return err
+}
+
 func AttemptItemIDs(ctx context.Context, db *sql.DB, sessionID int64) ([]int64, error) {
 	rows, err := db.QueryContext(ctx, `SELECT item_id FROM attempts WHERE session_id = ?`, sessionID)
 	if err != nil {

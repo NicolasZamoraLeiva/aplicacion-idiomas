@@ -12,6 +12,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/activity/prefix"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/content"
 	"github.com/NicolasZamoraLeiva/aplicacion-idiomas/internal/storage"
 )
@@ -126,6 +127,94 @@ func TestTranslateFlow(t *testing.T) {
 	}
 }
 
+func TestPrefixFlow(t *testing.T) {
+	dir := t.TempDir()
+	contentDB, err := storage.Open(filepath.Join(dir, "content.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { contentDB.Close() })
+	profileDB, err := storage.Open(filepath.Join(dir, "profile.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { profileDB.Close() })
+	if err := storage.MigrateContent(contentDB); err != nil {
+		t.Fatal(err)
+	}
+	if err := storage.MigrateProfile(profileDB); err != nil {
+		t.Fatal(err)
+	}
+	app, err := New(contentDB, profileDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(app.Handler())
+	t.Cleanup(srv.Close)
+
+	glossSettings := defaultSettings()
+	glossSettings.Set("prefix.exercise", "gloss")
+	res, _ := post(t, srv.URL+"/settings", glossSettings)
+	if res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("save gloss settings: %d", res.StatusCode)
+	}
+	page := get(t, srv.URL+"/activities/prefix")
+	if !strings.Contains(page, "Prefijos") || !strings.Contains(page, `href="/activities/prefix"`) || !strings.Contains(page, "Traduce cada forma") {
+		t.Fatal("prefix activity is missing from the page")
+	}
+	if strings.Contains(page, `type="radio"`) || strings.Contains(page, "prefix-base") {
+		t.Fatal("translation exercise should be a typed table, without prefix blanks or choices")
+	}
+	if !strings.Contains(page, "given-form") || !strings.Contains(page, `type="text"`) {
+		t.Fatal("translation table is missing")
+	}
+	body := submitPrefix(t, srv.URL, page, prefix.KindGloss)
+	if !strings.Contains(body, "Correcto") || !strings.Contains(body, "Corrección") {
+		t.Fatalf("gloss review:\n%s", body)
+	}
+
+	writeSettings := defaultSettings()
+	writeSettings.Set("prefix.exercise", "prefix")
+	writeSettings.Set("prefix.mode", "quiz")
+	writeSettings.Set("prefix.quiz_size", "1")
+	res, _ = post(t, srv.URL+"/settings", writeSettings)
+	if res.StatusCode != http.StatusSeeOther {
+		t.Fatalf("save prefix settings: %d", res.StatusCode)
+	}
+	page = get(t, srv.URL+"/activities/prefix")
+	if !strings.Contains(page, "prefix-base") || !strings.Contains(page, "Escribe el prefijo") || strings.Contains(page, `type="radio"`) {
+		t.Fatalf("prefix exercise:\n%s", page)
+	}
+	body = submitPrefix(t, srv.URL, page, prefix.KindPrefix)
+	if !strings.Contains(body, "Correcto") || !strings.Contains(body, "Ver el puntaje") {
+		t.Fatalf("prefix review:\n%s", body)
+	}
+}
+
+func submitPrefix(t *testing.T, base, page, kind string) string {
+	t.Helper()
+	cues := regexp.MustCompile(`<span class="given-form"[^>]*>([^<]+)</span>`).FindAllStringSubmatch(page, -1)
+	names := regexp.MustCompile(`name="cell_([^"]+)"`).FindAllStringSubmatch(page, -1)
+	if len(cues) < 2 || len(cues) != len(names) {
+		t.Fatalf("cues %d names %d", len(cues), len(names))
+	}
+	answer := url.Values{}
+	answer.Set("session_id", find(t, page, `name="session_id" value="([^"]+)"`))
+	answer.Set("item_id", find(t, page, `name="item_id" value="([^"]+)"`))
+	for i := range cues {
+		value, ok := prefix.Answer("rus", "eng", kind, cues[i][1])
+		if !ok {
+			t.Fatalf("no answer for %q", cues[i][1])
+		}
+		answer.Set("cell_"+names[i][1], value)
+	}
+	res, body := post(t, base+"/activities/prefix/answer", answer)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("answer: %d %s", res.StatusCode, body)
+	}
+	return body
+}
+
 func TestEmptyLibrary(t *testing.T) {
 	dir := t.TempDir()
 	contentDB, err := storage.Open(filepath.Join(dir, "content.db"))
@@ -173,6 +262,16 @@ func defaultSettings() url.Values {
 	set("difficulty", "0")
 	set("distractors", "random")
 	set("max_tokens", "1")
+	setPrefix := func(key, value string) { values.Set("prefix."+key, value) }
+	setPrefix("user_lang", "eng")
+	setPrefix("target_lang", "rus")
+	setPrefix("exercise", "mixed")
+	setPrefix("mode", "instant")
+	setPrefix("quiz_size", "10")
+	setPrefix("tolerance_neighbor", "1")
+	setPrefix("tolerance_letters", "1")
+	setPrefix("tolerance_swap", "1")
+	setPrefix("difficulty", "0")
 	return values
 }
 
