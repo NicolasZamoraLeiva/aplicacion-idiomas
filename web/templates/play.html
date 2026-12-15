@@ -27,7 +27,14 @@
 <section class="prompt">
   <p class="instruction">{{.Instruction}}</p>
   {{if .PromptProgress}}<p class="progress">{{.PromptProgress}}</p>{{end}}
+  {{if .Hints}}
+  <details class="hint word">
+    <summary class="hint-word" lang="{{.PromptBCP47}}">{{.Word}}</summary>
+    <span class="hint-bubble" role="tooltip" lang="{{.AnswerBCP47}}">{{range $i, $hint := .Hints}}{{if $i}} · {{end}}{{$hint}}{{end}}</span>
+  </details>
+  {{else}}
   <p class="word" lang="{{.PromptBCP47}}">{{.Word}}</p>
+  {{end}}
   <form method="post" action="/activities/translate/answer" _="on submit
     halt the event
     js(me)

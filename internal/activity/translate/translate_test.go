@@ -61,7 +61,7 @@ func TestDirectionAndGrading(t *testing.T) {
 
 	typed := toTarget
 	typed.Input = "type"
-	if got := svc.Grade(typed, "привт", grade.Limits{Missing: 1}); got.Outcome != grade.Slip {
+	if got := svc.Grade(typed, "привт", grade.Limits{Letters: 1}); got.Outcome != grade.Slip {
 		t.Fatalf("typed partial: %+v", got)
 	}
 	if got := svc.Grade(typed, "здравствуй", grade.Limits{}); got.Outcome != grade.Exact {
@@ -69,7 +69,7 @@ func TestDirectionAndGrading(t *testing.T) {
 	}
 	choice := toTarget
 	choice.Input = "choice"
-	if got := svc.Grade(choice, "привт", grade.Limits{Missing: 5}); got.Outcome != grade.Wrong {
+	if got := svc.Grade(choice, "привт", grade.Limits{Letters: 5}); got.Outcome != grade.Wrong {
 		t.Fatalf("choice should ignore tolerance: %+v", got)
 	}
 
@@ -88,6 +88,23 @@ func TestDirectionAndGrading(t *testing.T) {
 	}
 	if !seenUser || !seenTarget {
 		t.Fatal("mixed direction did not use both languages")
+	}
+
+	seenChoice, seenType := false, false
+	for i := 0; i < 40; i++ {
+		p, err := svc.Next(ctx, Request{UserLang: "eng", TargetLang: "rus", Direction: "to_target", MaxTokens: 1, Input: "mixed", OptionCount: 4})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Input == "choice" && len(p.Choices) == 4 {
+			seenChoice = true
+		}
+		if p.Input == "type" && len(p.Choices) == 0 {
+			seenType = true
+		}
+	}
+	if !seenChoice || !seenType {
+		t.Fatal("mixed input did not use both answer modes")
 	}
 }
 

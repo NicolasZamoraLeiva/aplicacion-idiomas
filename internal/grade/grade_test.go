@@ -3,7 +3,7 @@ package grade
 import "testing"
 
 func allow(n int) Limits {
-	return Limits{Neighbor: n, Missing: n, Extra: n, Swap: n}
+	return Limits{Neighbor: n, Letters: n, Swap: n}
 }
 
 func TestDistance(t *testing.T) {
@@ -62,8 +62,14 @@ func TestToleranceIsPerError(t *testing.T) {
 	if got := Evaluate("привт", []string{"привет"}, Limits{Neighbor: 3}, "Cyrl"); got.Outcome != Wrong {
 		t.Fatalf("neighbor budget must not cover a missing letter: %+v", got)
 	}
-	if got := Evaluate("helloo", []string{"hello"}, Limits{Extra: 1}, "Latn"); got.Outcome != Slip || got.Points != 0.5 {
+	if got := Evaluate("helloo", []string{"hello"}, Limits{Letters: 1}, "Latn"); got.Outcome != Slip || got.Points != 0.5 {
 		t.Fatalf("extra letter: %+v", got)
+	}
+	if got := Evaluate("helox", []string{"hello"}, Limits{Letters: 1}, "Latn"); got.Outcome != Wrong {
+		t.Fatalf("a missing letter and an extra letter share one budget: %+v", got)
+	}
+	if got := Evaluate("helox", []string{"hello"}, Limits{Letters: 2}, "Latn"); got.Outcome != Slip {
+		t.Fatalf("two length errors fit a budget of two: %+v", got)
 	}
 	if got := Evaluate("jellp", []string{"hello"}, Limits{Neighbor: 1}, "Latn"); got.Outcome != Wrong {
 		t.Fatalf("two neighbor keys need a budget of two: %+v", got)
@@ -71,7 +77,7 @@ func TestToleranceIsPerError(t *testing.T) {
 	if got := Evaluate("jellp", []string{"hello"}, Limits{Neighbor: 2}, "Latn"); got.Outcome != Typo {
 		t.Fatalf("two neighbor keys: %+v", got)
 	}
-	if got := Evaluate("teh", []string{"the"}, Limits{Missing: 3, Extra: 3, Neighbor: 3}, "Latn"); got.Outcome != Wrong {
+	if got := Evaluate("teh", []string{"the"}, Limits{Letters: 3, Neighbor: 3}, "Latn"); got.Outcome != Wrong {
 		t.Fatalf("a swap is not covered by the other budgets: %+v", got)
 	}
 }

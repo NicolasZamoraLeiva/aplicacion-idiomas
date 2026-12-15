@@ -3,17 +3,33 @@
   <p>{{t "settings.intro"}}</p>
   {{if .Saved}}<p class="notice" role="status">{{t "settings.saved"}}</p>{{end}}
   {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
-  <form method="post" action="/settings" class="settings">
+  <form method="post" action="/settings" class="settings" _="on load or change
+    js(me)
+      for (const field of me.querySelectorAll('[data-when-key]')) {
+        const control = me.elements[field.dataset.whenActivity + '.' + field.dataset.whenKey]
+        const allowed = field.dataset.whenValues.split(' ')
+        field.hidden = !(control && allowed.includes(control.value))
+      }
+      for (const group of me.querySelectorAll('.settings-category')) {
+        let visible = false
+        for (const field of group.querySelectorAll('.field')) {
+          if (!field.hidden) visible = true
+        }
+        group.hidden = !visible
+      }
+    end">
     {{range .Groups}}
     {{if $.ShowActivityTitles}}<h2>{{.Name}}</h2>{{end}}
     {{range .Categories}}
-    <fieldset class="settings-category">
+    <fieldset class="settings-category" {{if .Hidden}}hidden{{end}}>
       <legend>{{.Label}}</legend>
       {{if .Help}}<p class="category-help">{{.Help}}</p>{{end}}
       {{range .Fields}}
-      <label class="field">
+      <label class="field" {{if .WhenKey}}data-when-activity="{{.Activity}}" data-when-key="{{.WhenKey}}" data-when-values="{{.WhenValues}}"{{end}} {{if .Hidden}}hidden{{end}}>
         <span>{{.Label}}</span>
-        {{if eq .Kind "select"}}
+        {{if eq .Kind "bool"}}
+        <input type="checkbox" name="{{.Activity}}.{{.Key}}" value="1" {{if eq .Value "1"}}checked{{end}}>
+        {{else if eq .Kind "select"}}
         <select name="{{.Activity}}.{{.Key}}">
           {{range .Options}}
           <option value="{{.Value}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>

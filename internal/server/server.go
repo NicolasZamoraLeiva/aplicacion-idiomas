@@ -212,6 +212,15 @@ func settingsGroup(act activity.Activity, values map[string]string) groupView {
 		if field.Value == "" {
 			field.Value = def.Default
 		}
+		if def.ShowWhen != nil {
+			field.WhenKey = def.ShowWhen.Key
+			field.WhenValues = strings.Join(def.ShowWhen.Values, " ")
+			current := values[def.ShowWhen.Key]
+			if current == "" {
+				current = settingDefault(act, def.ShowWhen.Key)
+			}
+			field.Hidden = !containsValue(def.ShowWhen.Values, current)
+		}
 		for _, opt := range def.Options {
 			field.Options = append(field.Options, optionView{
 				Value:    opt.Value,
@@ -220,8 +229,39 @@ func settingsGroup(act activity.Activity, values map[string]string) groupView {
 			})
 		}
 		group.Categories[at].Fields = append(group.Categories[at].Fields, field)
+		group.Categories[at].Hidden = categoryHidden(group.Categories[at].Fields)
 	}
 	return group
+}
+
+func settingDefault(act activity.Activity, key string) string {
+	for _, def := range act.Settings() {
+		if def.Key == key {
+			return def.Default
+		}
+	}
+	return ""
+}
+
+func containsValue(values []string, current string) bool {
+	for _, value := range values {
+		if value == current {
+			return true
+		}
+	}
+	return false
+}
+
+func categoryHidden(fields []fieldView) bool {
+	if len(fields) == 0 {
+		return true
+	}
+	for _, field := range fields {
+		if !field.Hidden {
+			return false
+		}
+	}
+	return true
 }
 
 func (a *App) loadSettings(ctx context.Context) (map[string]map[string]string, error) {
@@ -251,11 +291,21 @@ func (a *App) loadSettings(ctx context.Context) (map[string]map[string]string, e
 // inheritTolerance copies the old single tolerance onto each error budget
 // when a profile was saved before the budgets were split.
 func inheritTolerance(stored map[string]string) {
-	old, ok := stored["tolerance"]
-	if !ok {
+	if _, exists := stored["tolerance_letters"]; !exists {
+		switch {
+		case stored["tolerance_missing"] != "":
+			stored["tolerance_letters"] = stored["tolerance_missing"]
+		case stored["tolerance_extra"] != "":
+			stored["tolerance_letters"] = stored["tolerance_extra"]
+		case stored["tolerance"] != "":
+			stored["tolerance_letters"] = stored["tolerance"]
+		}
+	}
+	old := stored["tolerance"]
+	if old == "" {
 		return
 	}
-	for _, key := range []string{"tolerance_neighbor", "tolerance_missing", "tolerance_extra", "tolerance_swap"} {
+	for _, key := range []string{"tolerance_neighbor", "tolerance_swap"} {
 		if _, exists := stored[key]; !exists {
 			stored[key] = old
 		}
@@ -358,6 +408,7 @@ type View struct {
 	ItemID             int64
 	PromptBCP47        string
 	AnswerBCP47        string
+	Hints              []string
 	Total              string
 	Max                string
 	Percent            string
@@ -381,19 +432,23 @@ type groupView struct {
 type categoryView struct {
 	Label  string
 	Help   string
+	Hidden bool
 	Fields []fieldView
 }
 
 type fieldView struct {
-	Activity string
-	Key      string
-	Label    string
-	Help     string
-	Kind     string
-	Value    string
-	Min      int
-	Max      int
-	Options  []optionView
+	Activity   string
+	Key        string
+	Label      string
+	Help       string
+	Kind       string
+	Value      string
+	WhenKey    string
+	WhenValues string
+	Hidden     bool
+	Min        int
+	Max        int
+	Options    []optionView
 }
 
 type optionView struct {

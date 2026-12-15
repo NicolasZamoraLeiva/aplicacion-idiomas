@@ -68,20 +68,21 @@ func (s *Service) Settings() []activity.Setting {
 			{Value: "instant", Label: ui.T("setting.mode.instant")},
 			{Value: "quiz", Label: ui.T("setting.mode.quiz")},
 		}},
-		{Key: "quiz_size", Category: "session", Label: ui.T("setting.quiz_size"), Help: ui.T("setting.quiz_size.help"), Kind: activity.KindInt, Min: 1, Max: 50, Default: "10"},
-		{Key: "input", Category: "answer", Label: ui.T("setting.input"), Kind: activity.KindSelect, Default: "choice", Options: []activity.Option{
+		{Key: "quiz_size", Category: "session", Label: ui.T("setting.quiz_size"), Help: ui.T("setting.quiz_size.help"), Kind: activity.KindInt, Min: 1, Max: 50, Default: "10", ShowWhen: &activity.ShowWhen{Key: "mode", Values: []string{"quiz"}}},
+		{Key: "tap_translation", Category: "answer", Label: ui.T("setting.tap_translation"), Help: ui.T("setting.tap_translation.help"), Kind: activity.KindBool, Default: "1"},
+		{Key: "input", Category: "answer", Label: ui.T("setting.input"), Help: ui.T("setting.input.help"), Kind: activity.KindSelect, Default: "choice", Options: []activity.Option{
 			{Value: "choice", Label: ui.T("setting.input.choice")},
 			{Value: "type", Label: ui.T("setting.input.type")},
+			{Value: "mixed", Label: ui.T("setting.input.mixed")},
 		}},
-		{Key: "option_count", Category: "answer", Label: ui.T("setting.option_count"), Help: ui.T("setting.option_count.help"), Kind: activity.KindInt, Min: 3, Max: 6, Default: "4"},
-		{Key: "distractors", Category: "answer", Label: ui.T("setting.distractors"), Help: ui.T("setting.distractors.help"), Kind: activity.KindSelect, Default: "random", Options: []activity.Option{
+		{Key: "option_count", Category: "answer", Label: ui.T("setting.option_count"), Help: ui.T("setting.option_count.help"), Kind: activity.KindInt, Min: 3, Max: 6, Default: "4", ShowWhen: shownForInput("choice", "mixed")},
+		{Key: "distractors", Category: "answer", Label: ui.T("setting.distractors"), Help: ui.T("setting.distractors.help"), Kind: activity.KindSelect, Default: "random", ShowWhen: shownForInput("choice", "mixed"), Options: []activity.Option{
 			{Value: "random", Label: ui.T("setting.distractors.random")},
 			{Value: "length", Label: ui.T("setting.distractors.length")},
 		}},
-		{Key: "tolerance_neighbor", Category: "tolerance", Label: ui.T("setting.tolerance.neighbor"), Help: ui.T("setting.tolerance.neighbor.help"), Kind: activity.KindInt, Min: 0, Max: 3, Default: "1"},
-		{Key: "tolerance_missing", Category: "tolerance", Label: ui.T("setting.tolerance.missing"), Help: ui.T("setting.tolerance.missing.help"), Kind: activity.KindInt, Min: 0, Max: 3, Default: "1"},
-		{Key: "tolerance_extra", Category: "tolerance", Label: ui.T("setting.tolerance.extra"), Help: ui.T("setting.tolerance.extra.help"), Kind: activity.KindInt, Min: 0, Max: 3, Default: "1"},
-		{Key: "tolerance_swap", Category: "tolerance", Label: ui.T("setting.tolerance.swap"), Help: ui.T("setting.tolerance.swap.help"), Kind: activity.KindInt, Min: 0, Max: 3, Default: "1"},
+		{Key: "tolerance_neighbor", Category: "tolerance", Label: ui.T("setting.tolerance.neighbor"), Help: ui.T("setting.tolerance.neighbor.help"), Kind: activity.KindInt, Min: 0, Max: 3, Default: "1", ShowWhen: shownForInput("type", "mixed")},
+		{Key: "tolerance_letters", Category: "tolerance", Label: ui.T("setting.tolerance.letters"), Help: ui.T("setting.tolerance.letters.help"), Kind: activity.KindInt, Min: 0, Max: 3, Default: "1", ShowWhen: shownForInput("type", "mixed")},
+		{Key: "tolerance_swap", Category: "tolerance", Label: ui.T("setting.tolerance.swap"), Help: ui.T("setting.tolerance.swap.help"), Kind: activity.KindInt, Min: 0, Max: 3, Default: "1", ShowWhen: shownForInput("type", "mixed")},
 		{Key: "difficulty", Category: "content", Label: ui.T("setting.difficulty"), Help: ui.T("setting.difficulty.help"), Kind: activity.KindSelect, Default: "0", Options: []activity.Option{
 			{Value: "0", Label: ui.T("setting.difficulty.any")},
 			{Value: "1", Label: ui.T("setting.difficulty.1")},
@@ -113,6 +114,10 @@ var errSameLanguage = sameLanguageError{}
 
 func IsSameLanguage(err error) bool { return err == errSameLanguage }
 
+func shownForInput(values ...string) *activity.ShowWhen {
+	return &activity.ShowWhen{Key: "input", Values: values}
+}
+
 func (s *Service) Next(ctx context.Context, req Request) (Prompt, error) {
 	promptLang, answerLang := s.direction(req.UserLang, req.TargetLang, req.Direction)
 	item, answers, err := s.Content.Pick(ctx, promptLang, answerLang, req.Band, req.MaxTokens, req.Exclude)
@@ -124,10 +129,7 @@ func (s *Service) Next(ctx context.Context, req Request) (Prompt, error) {
 		PromptLang: item.Lang,
 		AnswerLang: answerLang,
 		Text:       item.Text,
-		Input:      req.Input,
-	}
-	if p.Input != "type" {
-		p.Input = "choice"
+		Input:      s.inputMode(req.Input),
 	}
 	for _, a := range answers {
 		p.Accepted = append(p.Accepted, a.Text)
@@ -156,6 +158,19 @@ func (s *Service) Grade(p Prompt, given string, limits grade.Limits) grade.Resul
 		script = prof.Script
 	}
 	return grade.Evaluate(norm, p.AcceptedNorm, limits, script)
+}
+
+func (s *Service) inputMode(input string) string {
+	if input == "mixed" {
+		if s.rng().IntN(2) == 0 {
+			return "type"
+		}
+		return "choice"
+	}
+	if input == "type" {
+		return "type"
+	}
+	return "choice"
 }
 
 func (s *Service) direction(user, target, direction string) (string, string) {

@@ -116,7 +116,7 @@ func (a *App) handleTranslatePOST(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
-	a.render(w, a.playView(updated, next, state), fragment)
+	a.renderPrompt(w, fragment, updated, next, state, settings)
 }
 
 func (a *App) showAnsweredAgain(w http.ResponseWriter, r *http.Request, fragment bool, sess profile.Session, prompt translate.Prompt) {
@@ -158,7 +158,7 @@ func (a *App) showAnsweredAgain(w http.ResponseWriter, r *http.Request, fragment
 		a.fail(w, err)
 		return
 	}
-	a.render(w, a.playView(fresh, next, state), fragment)
+	a.renderPrompt(w, fragment, fresh, next, state, settings)
 }
 
 func (a *App) showTranslate(w http.ResponseWriter, r *http.Request, fragment bool, state *resultState) {
@@ -195,7 +195,15 @@ func (a *App) showTranslate(w http.ResponseWriter, r *http.Request, fragment boo
 		a.fail(w, err)
 		return
 	}
-	a.render(w, a.playView(fresh, prompt, state), fragment)
+	a.renderPrompt(w, fragment, fresh, prompt, state, settings)
+}
+
+func (a *App) renderPrompt(w http.ResponseWriter, fragment bool, sess profile.Session, p translate.Prompt, state *resultState, settings map[string]string) {
+	view := a.playView(sess, p, state)
+	if view.HasPrompt && settings["tap_translation"] != "0" {
+		view.Hints = p.Accepted
+	}
+	a.render(w, view, fragment)
 }
 
 func (a *App) ensureSession(ctx context.Context, settings map[string]string) (profile.Session, error) {
@@ -302,8 +310,7 @@ func decodePrompt(row profile.Prompt) (translate.Prompt, error) {
 func gradeLimits(settings map[string]string) grade.Limits {
 	return grade.Limits{
 		Neighbor: atoi(settings["tolerance_neighbor"], 1),
-		Missing:  atoi(settings["tolerance_missing"], 1),
-		Extra:    atoi(settings["tolerance_extra"], 1),
+		Letters:  atoi(settings["tolerance_letters"], 1),
 		Swap:     atoi(settings["tolerance_swap"], 1),
 	}
 }

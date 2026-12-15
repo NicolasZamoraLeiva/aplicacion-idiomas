@@ -19,8 +19,7 @@ type Result struct {
 // A substitution that is not a neighboring key is never covered here.
 type Limits struct {
 	Neighbor int
-	Missing  int
-	Extra    int
+	Letters  int
 	Swap     int
 }
 
@@ -40,8 +39,7 @@ func (e edit) total() int {
 func (e edit) fits(limits Limits) bool {
 	return e.knowledge == 0 &&
 		e.neighbor <= limits.Neighbor &&
-		e.missing <= limits.Missing &&
-		e.extra <= limits.Extra &&
+		e.missing+e.extra <= limits.Letters &&
 		e.swap <= limits.Swap
 }
 
@@ -51,9 +49,9 @@ func (e edit) fits(limits Limits) bool {
 // nothing was compared.
 //
 // Each typing error has its own budget. A neighbor-key substitution within
-// its budget is a typo. A missing letter, an extra letter, or a swapped pair
-// within its own budget is a slip. Both score 0.5. A letter that is not a
-// neighbor scores 0, and a higher budget of another error does not cover it.
+// its budget is a typo. Missing and extra letters share one budget, and a
+// swapped pair has another. Those score 0.5. A letter that is not a neighbor
+// scores 0, and a higher budget of another error does not cover it.
 func Evaluate(given string, accepted []string, limits Limits, script string) Result {
 	if given == "" {
 		return Result{Outcome: Wrong, Points: 0, Distance: -1}
@@ -96,11 +94,8 @@ func (limits Limits) nonNegative() Limits {
 	if limits.Neighbor < 0 {
 		limits.Neighbor = 0
 	}
-	if limits.Missing < 0 {
-		limits.Missing = 0
-	}
-	if limits.Extra < 0 {
-		limits.Extra = 0
+	if limits.Letters < 0 {
+		limits.Letters = 0
 	}
 	if limits.Swap < 0 {
 		limits.Swap = 0

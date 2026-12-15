@@ -46,8 +46,14 @@ func TestTranslateFlow(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	settings := get(t, srv.URL+"/settings")
-	if !strings.Contains(settings, "<legend>Idiomas</legend>") || !strings.Contains(settings, "<legend>Tolerancia</legend>") || !strings.Contains(settings, "Tecla vecina") || !strings.Contains(settings, "Letra faltante") {
+	if !strings.Contains(settings, "<legend>Idiomas</legend>") || !strings.Contains(settings, "<legend>Tolerancia</legend>") || !strings.Contains(settings, "Tecla vecina") || !strings.Contains(settings, "Letra de más o de menos") || !strings.Contains(settings, "Mezclado") {
 		t.Fatal("settings page is missing grouped fields")
+	}
+	if !strings.Contains(settings, `data-when-values="type mixed" hidden`) {
+		t.Fatal("typing tolerances should be hidden when the answer is a list")
+	}
+	if strings.Contains(settings, `data-when-values="choice mixed" hidden`) {
+		t.Fatal("list options should stay visible for a list answer")
 	}
 	bad := defaultSettings()
 	bad.Set("translate.target_lang", "eng")
@@ -57,8 +63,8 @@ func TestTranslateFlow(t *testing.T) {
 	}
 
 	page := get(t, srv.URL+"/activities/translate")
-	if !strings.Contains(page, "fragment=1") || !strings.Contains(page, "Traduce al ruso") {
-		t.Fatal("prompt page is missing the form or the direction")
+	if !strings.Contains(page, "fragment=1") || !strings.Contains(page, "Traduce al ruso") || !strings.Contains(page, `class="hint word"`) {
+		t.Fatal("prompt page is missing the form, the direction, or the tappable word")
 	}
 	sessionID := find(t, page, `name="session_id" value="([^"]+)"`)
 	itemID := find(t, page, `name="item_id" value="([^"]+)"`)
@@ -91,7 +97,8 @@ func TestTranslateFlow(t *testing.T) {
 
 	typed := defaultSettings()
 	typed.Set("translate.input", "type")
-	typed.Set("translate.tolerance_missing", "1")
+	typed.Set("translate.tap_translation", "0")
+	typed.Set("translate.tolerance_letters", "1")
 	typed.Set("translate.mode", "quiz")
 	typed.Set("translate.quiz_size", "1")
 	res, _ = post(t, srv.URL+"/settings", typed)
@@ -99,6 +106,9 @@ func TestTranslateFlow(t *testing.T) {
 		t.Fatalf("save settings: %d", res.StatusCode)
 	}
 	page = get(t, srv.URL+"/activities/translate")
+	if strings.Contains(page, `class="hint word"`) {
+		t.Fatal("tap translation should stay off when the setting is disabled")
+	}
 	sessionID = find(t, page, `name="session_id" value="([^"]+)"`)
 	itemID = find(t, page, `name="item_id" value="([^"]+)"`)
 	if err := contentDB.QueryRow(`SELECT normalized FROM item_answers WHERE item_id = ? LIMIT 1`, itemID).Scan(&accepted); err != nil {
@@ -154,11 +164,11 @@ func defaultSettings() url.Values {
 	set("direction", "to_target")
 	set("mode", "instant")
 	set("quiz_size", "10")
+	set("tap_translation", "1")
 	set("input", "choice")
 	set("option_count", "4")
 	set("tolerance_neighbor", "1")
-	set("tolerance_missing", "1")
-	set("tolerance_extra", "1")
+	set("tolerance_letters", "1")
 	set("tolerance_swap", "1")
 	set("difficulty", "0")
 	set("distractors", "random")

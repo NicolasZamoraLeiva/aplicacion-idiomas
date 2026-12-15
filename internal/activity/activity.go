@@ -5,6 +5,7 @@ import "strconv"
 const (
 	KindSelect = "select"
 	KindInt    = "int"
+	KindBool   = "bool"
 )
 
 type Option struct {
@@ -12,11 +13,18 @@ type Option struct {
 	Label string
 }
 
+// ShowWhen hides a setting unless another setting currently has one of Values.
+type ShowWhen struct {
+	Key    string
+	Values []string
+}
+
 type Setting struct {
 	Key      string
 	Label    string
 	Help     string
 	Category string
+	ShowWhen *ShowWhen
 	Kind     string
 	Options  []Option
 	Min      int
@@ -55,6 +63,10 @@ func Check(defs []Setting, in map[string]string) (map[string]string, error) {
 	out := make(map[string]string, len(defs))
 	for _, def := range defs {
 		raw, ok := in[def.Key]
+		if def.Kind == KindBool && (!ok || raw == "") {
+			out[def.Key] = "0"
+			continue
+		}
 		if !ok || !valid(def, raw) {
 			return nil, errInvalid
 		}
@@ -88,6 +100,8 @@ func valid(def Setting, raw string) bool {
 			return false
 		}
 		return n >= def.Min && n <= def.Max
+	case KindBool:
+		return raw == "0" || raw == "1"
 	default:
 		return false
 	}
